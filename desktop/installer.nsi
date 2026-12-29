@@ -55,7 +55,7 @@ Section
   RMDir /r "$INSTDIR\desktop"
   RMDir /r "$INSTDIR\model"
   SetOutPath "$INSTDIR"
-  File /r "${FROM}/*"
+  File /r "${FROM}\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   SetOutPath "$INSTDIR\desktop"
   CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\python\pythonw.exe" '"$INSTDIR\desktop\main.py"' "$INSTDIR\desktop\icon.ico"
