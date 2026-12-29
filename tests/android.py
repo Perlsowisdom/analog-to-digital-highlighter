@@ -71,6 +71,7 @@ async def main():
             print(adb("logcat", "-d", "-t", "150", "python.stderr:V", "highlighter:V", "AndroidRuntime:E", "*:S"))
             sys.exit(f"Waited in vain for {code}. Page: {await run('return document.body.innerText')}")
 
+        await until("typeof showApps === 'function' && document.readyState === 'complete'")
         kinds = ["alice.epub"] + (["alice.pdf"] if "--pdf" in sys.argv else [])
         for name in kinds:
             book = base64.b64encode((DATA / name).read_bytes()).decode()
