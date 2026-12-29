@@ -52,6 +52,10 @@ assert app.NAME in windows
 subprocess.run(["powershell", "-c", "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;"
                 "$b=[Windows.Forms.Screen]::PrimaryScreen.Bounds;$i=New-Object Drawing.Bitmap $b.Width,$b.Height;"
                 "[Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size);$i.Save('window.png')"])
+if "SHOW" in os.environ:                # the screen, small enough for a log
+    subprocess.run(["powershell", "-c", "Add-Type -AssemblyName System.Drawing;$i=[Drawing.Image]::FromFile((Resolve-Path window.png));"
+                    "$m=New-Object IO.MemoryStream;$i.Save($m,[Drawing.Imaging.ImageFormat]::Jpeg);"
+                    "'SCREEN '+[Convert]::ToBase64String($m.ToArray())"])
 
 # Opening it again shows a window of the same app, and closing the windows ends it.
 again = subprocess.run([ROOT / "python/pythonw.exe", ROOT / "desktop/main.py"], timeout=30)

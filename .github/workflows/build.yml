@@ -26,6 +26,8 @@ jobs:
           export PATH="$PATH:/c/Program Files (x86)/NSIS"
           python desktop/build.py
       - name: Install it and run the tests with the installed app
+        env:
+          SHOW: body
         shell: pwsh
         run: |
           $setup = Get-ChildItem dist/*-Setup.exe
@@ -63,7 +65,7 @@ jobs:
         run: |
           python tools/get_model.py
           cd android
-          gradle --quiet :app:assembleDebug -PforEmulator
+          gradle --quiet :app:assembleDebug -PforEmulator "-PpdfiumWheel=$(python ../tools/emulator_pdfium.py /tmp)"
           cp app/build/outputs/apk/debug/app-debug.apk ../emulator.apk
           gradle --quiet :app:assembleRelease
       - name: Allow the emulator to use the processor
@@ -73,11 +75,13 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Try it in an emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SHOW: body
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
-          script: pip install --quiet websockets && python tests/android.py emulator.apk
+          script: pip install --quiet websockets pillow && python tests/android.py emulator.apk --pdf
       - uses: actions/upload-artifact@v5
         if: always()
         with:

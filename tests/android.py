@@ -89,6 +89,8 @@ async def main():
             found = await run("return document.querySelector('.hit mark').textContent")
             print(name, "found:", found)
             assert found == PASSAGE, found
+        if "SHOW" in os.environ:
+            await run("document.querySelector(" + repr(os.environ["SHOW"]) + ").scrollIntoView()")
         # Sign-ins go through the phone's key store, and the connection to the pen starts.
         why = await run("try { await ask('connect_zotero', { token: 'short' }) } catch (e) { return e.message }")
         assert "isn't a Zotero key" in why, why
@@ -96,6 +98,12 @@ async def main():
         print("pen:", await until("$('penSays').textContent.length > 25 && $('penSays').textContent", 40))
     with open("phone.png", "wb") as f:
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    if "SHOW" in os.environ:            # the screen, small enough for a log
+        from PIL import Image
+        import io
+        small = io.BytesIO()
+        Image.open("phone.png").convert("RGB").resize((540, 1170)).save(small, "JPEG", quality=60)
+        print("SCREEN " + base64.b64encode(small.getvalue()).decode())
     errors = adb("logcat", "-d", "python.stderr:V", "AndroidRuntime:E", "*:S")
     assert "Traceback" not in errors and "FATAL" not in errors, errors
     print("ok")

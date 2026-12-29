@@ -66,6 +66,13 @@ public class MainActivity extends Activity {
                 }
                 return true;
             }
+
+            @Override public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                view.destroy();             // Android took the page's memory: show it anew
+                web = null;
+                show(address);
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> answer, FileChooserParams how) {
