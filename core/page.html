@@ -35,6 +35,9 @@ p { margin:6px 0 }
 .hit mark { background:var(--mark); color:inherit; padding:1px 0 }
 .hit .near { color:var(--soft) }
 .code { font:600 26px/1.3 Consolas,monospace; letter-spacing:2px }
+#taps { max-height:264px; overflow:auto; border:1px solid var(--line); border-radius:6px; background:var(--paper) }
+#taps button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:11px 10px }
+#taps button[aria-pressed=true] { background:var(--mark) }
 .phone main { padding:14px 12px 60px }
 .phone section { padding:14px }
 @media (max-width:560px) { .app { grid-template-columns:1fr } h1 { font-size:20px } }
@@ -52,7 +55,7 @@ p { margin:6px 0 }
     <div class="grow" id="findBox" style="flex:2"><label for="find">Search by title or author</label><input type="search" id="find" autocomplete="off"></div>
     <div class="grow" id="fileBox" style="flex:2" hidden><label for="file">EPUB or PDF</label><input type="file" id="file" accept=".epub,.pdf"></div>
   </div>
-  <div id="pickBox" style="margin-top:10px"><label for="pick">Book</label><select id="pick" size="6"></select></div>
+  <div id="pickBox" style="margin-top:10px"><label for="pick" id="pickName">Book</label><select id="pick" size="6"></select><div id="taps" hidden></div></div>
   <p id="bookSays" class="soft" role="status"></p>
 </section>
 
@@ -125,9 +128,20 @@ async function showBooks() {
     if ($('source').value !== where) return;
     const some = all.filter(b => q.every(w => plain(b.title + ' ' + b.author).includes(w)));
     $('pick').replaceChildren(...some.slice(0, 200).map(b => el('option', { value: b.id, textContent: `${b.title}${b.author ? ', ' + b.author : ''} (${b.format})` })));
+    if (phone) showTaps();
     if (!book) say('bookSays', some.length ? `${some.length} books` : 'No books match that search.');
     else tellBook();
   } catch (e) { $('pick').replaceChildren(); say('bookSays', e.message, 'error'); }
+}
+// A phone shows a list to tap: its own version of the list box hides the books.
+function showTaps() {
+  $('pick').hidden = true; $('taps').hidden = !$('pick').options.length;
+  if (book && lists[book.from] === lists[$('source').value]) $('pick').value = book.id;
+  $('taps').replaceChildren(...[...$('pick').options].map(o => {
+    const b = el('button', { textContent: o.textContent, ariaPressed: String(o.selected) });
+    b.onclick = () => { $('pick').value = o.value; for (const x of $('taps').children) x.ariaPressed = String(x === b); $('pick').onchange(); };
+    return b;
+  }));
 }
 const tellBook = () => say('bookSays', `Open: ${book.title}`, 'ok');
 
