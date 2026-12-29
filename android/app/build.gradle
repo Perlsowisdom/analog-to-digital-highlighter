@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+// For trying the app in an emulator: gradle assembleDebug -PforEmulator
+def abis = project.hasProperty('forEmulator') ? ['x86_64'] : ['arm64-v8a']
+
+android {
+    namespace 'io.github.perlsowisdom.highlighter'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'io.github.perlsowisdom.highlighter'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+        ndk { abiFilters(*abis) }
+    }
+    // The key that signs a release stays outside the code.
+    def keyFile = System.getenv('ADH_KEYSTORE')
+    signingConfigs {
+        if (keyFile) release {
+            storeFile file(keyFile)
+            storePassword System.getenv('ADH_KEYSTORE_PASSWORD')
+            keyAlias 'adh'
+            keyPassword System.getenv('ADH_KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keyFile) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets { main { assets.srcDirs = ['src/main/assets', '../../model'] } }
+    androidResources { noCompress 'onnx' }
+}
+
+chaquopy {
+    defaultConfig {
+        version '3.13'
+        if (System.getenv('ADH_PYTHON')) buildPython System.getenv('ADH_PYTHON')
+        pip {
+            install 'numpy==2.6.0'
+            // PyPI has PDFium for phones only. Give a wheel for the emulator with -PpdfiumWheel=file
+            if (project.hasProperty('pdfiumWheel')) install project.property('pdfiumWheel')
+            else if (!project.hasProperty('forEmulator')) install 'pypdfium2==5.16.1'
+        }
+        // These read files that lie beside them.
+        pyc { src false }
+        extractPackages 'pypdfium2', 'pypdfium2_raw'
+    }
+    sourceSets { getByName('main') { srcDirs = ['src/main/python', '../../core'] } }
+}
+
+dependencies {
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
+}

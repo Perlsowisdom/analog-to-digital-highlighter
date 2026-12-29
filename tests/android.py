@@ -1,0 +1,102 @@
+"""Tries the Android app in an emulator: opens a book, plays pen scans into it and looks for the highlight.
+
+    python tests/android.py app-debug.apk
+
+Needs adb with one device, the websockets package, and a build with -PforEmulator.
+"""
+
+import asyncio
+import base64
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import websockets
+
+DATA = Path(__file__).resolve().parent / "data"
+NAME = "io.github.perlsowisdom.highlighter"
+SLOW = float(os.environ.get("SLOW", 1))         # for an emulator without a hardware boost
+PASSAGE = "twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and"
+
+
+def adb(*args, **kw):
+    return subprocess.run(["adb", *args], capture_output=True, text=True, timeout=300 * SLOW, **kw).stdout
+
+
+async def main():
+    print(adb("install", "-r", "-g", sys.argv[1]))
+    adb("logcat", "-c")
+    adb("shell", "am", "start", "-n", f"{NAME}/.MainActivity")
+    direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    begun, page = time.time(), None
+    while not page:
+        if time.time() > begun + 120 * SLOW:
+            print(adb("logcat", "-d", "-t", "200"))
+            sys.exit("The app's page didn't open.")
+        time.sleep(1)
+        socket = re.search(r"webview_devtools_remote_\d+", adb("shell", "cat", "/proc/net/unix"))
+        if socket:
+            adb("forward", "tcp:9333", f"localabstract:{socket.group()}")
+            try:
+                pages = json.loads(direct.open("http://127.0.0.1:9333/json", timeout=30).read())
+                page = next((p["webSocketDebuggerUrl"] for p in pages if "127.0.0.1:8766" in p["url"]), None)
+            except OSError:
+                pass
+    print("page open after", round(time.time() - begun, 1), "s")
+
+    async with websockets.connect(page, max_size=None, proxy=None, ping_interval=None) as web:
+        async def run(code):
+            await web.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {
+                "expression": f"(async () => {{ {code} }})()", "awaitPromise": True, "returnByValue": True}}))
+            while True:
+                answer = json.loads(await web.recv())
+                if answer.get("id") == 1:
+                    result = answer["result"]
+                    if "exceptionDetails" in result:
+                        sys.exit(json.dumps(result["exceptionDetails"])[:900])
+                    return result["result"].get("value")
+
+        async def until(code, seconds=60):
+            end = time.time() + seconds * SLOW
+            while time.time() < end:
+                value = await run(f"return {code}")
+                if value:
+                    return value
+                await asyncio.sleep(0.2)
+            print(adb("logcat", "-d", "-t", "150", "python.stderr:V", "highlighter:V", "AndroidRuntime:E", "*:S"))
+            sys.exit(f"Waited in vain for {code}. Page: {await run('return document.body.innerText')}")
+
+        kinds = ["alice.epub"] + (["alice.pdf"] if "--pdf" in sys.argv else [])
+        for name in kinds:
+            book = base64.b64encode((DATA / name).read_bytes()).decode()
+            await run(f"const f = new File([Uint8Array.from(atob('{book}'), c => c.charCodeAt(0))], '{name}');"
+                      "$('scans').value = ''; const b = await ask('open_file', f);"
+                      "await opened({ from: 'file', id: b.id, title: 'Alice', author: '', kind: b.kind });")
+            for n in (1, 2, 3):
+                scan = base64.b64encode((DATA / f"left{n}.scan").read_bytes()).decode()
+                begun = time.time()
+                adb("shell", "am", "broadcast", "-n", f"{NAME}/.PretendPen", "--es", "scan", scan)
+                await until(f"$('scans').value.trim().split('\\n').filter(Boolean).length >= {n}")
+                print(name, "scan", n, "read after", round(time.time() - begun, 2), "s")
+            await until("document.querySelector('.hit mark')?.textContent.includes('and')")
+            found = await run("return document.querySelector('.hit mark').textContent")
+            print(name, "found:", found)
+            assert found == PASSAGE, found
+        # Sign-ins go through the phone's key store, and the connection to the pen starts.
+        why = await run("try { await ask('connect_zotero', { token: 'short' }) } catch (e) { return e.message }")
+        assert "isn't a Zotero key" in why, why
+        await run("await ask('pen_start')")
+        print("pen:", await until("$('penSays').textContent.length > 25 && $('penSays').textContent", 40))
+    with open("phone.png", "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    errors = adb("logcat", "-d", "python.stderr:V", "AndroidRuntime:E", "*:S")
+    assert "Traceback" not in errors and "FATAL" not in errors, errors
+    print("ok")
+
+
+asyncio.run(main())

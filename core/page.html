@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analog to Digital Highlighter</title>
+<link rel="icon" href="/icon.png">
+<style>
+:root { --ink:#1d2430; --soft:#5d6675; --line:#d5dae2; --paper:#f5f7fa; --card:#fff; --mark:#ffe45c; --go:#1f5fbf; --bad:#a8321f; --good:#1c6b3f; color-scheme:light }
+@media (prefers-color-scheme:dark) { :root { --ink:#e6eaf1; --soft:#9ba6b6; --line:#374151; --paper:#141a23; --card:#1d2530; --mark:#7a6500; --go:#79a9f2; --bad:#f0907e; --good:#7fcf9f; color-scheme:dark } }
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 "Segoe UI",system-ui,sans-serif }
+main { max-width:860px; margin:0 auto; padding:28px 20px 80px }
+h1 { font-size:24px; margin:0 0 20px; display:flex; align-items:center; gap:12px; line-height:1.2 }
+h2 { font-size:18px; margin:0 0 10px }
+section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:18px 20px; margin-bottom:16px }
+label { display:block; font-weight:600; margin-bottom:4px }
+input,select,textarea,button { font:inherit; color:inherit }
+input[type=text],input[type=password],input[type=search],select,textarea { width:100%; background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:8px 10px }
+textarea { min-height:150px; resize:vertical }
+button { background:none; border:1px solid var(--line); border-radius:6px; padding:7px 14px; cursor:pointer }
+button.main { background:var(--go); border-color:var(--go); color:var(--card); font-weight:600 }
+button:disabled { opacity:.5; cursor:default }
+:focus-visible { outline:2px solid var(--go); outline-offset:2px }
+.row { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+.grow { flex:1; min-width:180px }
+.soft { color:var(--soft); font-size:14px }
+.error { color:var(--bad) } .ok { color:var(--good) }
+p { margin:6px 0 }
+.app { display:grid; grid-template-columns:120px 1fr; gap:6px 14px; padding:12px 0; border-top:1px solid var(--line) }
+.app:first-of-type { border-top:0 }
+.app > div { min-width:0 }
+.hit { border-top:1px solid var(--line); padding:12px 0; display:grid; grid-template-columns:24px 1fr; gap:10px }
+.hit input[type=checkbox] { width:18px; height:18px; margin-top:4px }
+.hit mark { background:var(--mark); color:inherit; padding:1px 0 }
+.hit .near { color:var(--soft) }
+.code { font:600 26px/1.3 Consolas,monospace; letter-spacing:2px }
+.phone main { padding:14px 12px 60px }
+.phone section { padding:14px }
+@media (max-width:560px) { .app { grid-template-columns:1fr } h1 { font-size:20px } }
+</style>
+</head>
+<body>
+<main>
+<h1><img src="/icon.png" alt="" width="36" height="36">Analog to Digital Highlighter</h1>
+
+<section>
+  <h2>Book</h2>
+  <div class="row">
+    <div class="grow"><label for="source">Open it from</label>
+      <select id="source"><option value="zotero">Zotero</option><option value="bookfusion">BookFusion</option><option value="file">A file</option></select></div>
+    <div class="grow" id="findBox" style="flex:2"><label for="find">Search by title or author</label><input type="search" id="find" autocomplete="off"></div>
+    <div class="grow" id="fileBox" style="flex:2" hidden><label for="file">EPUB or PDF</label><input type="file" id="file" accept=".epub,.pdf"></div>
+  </div>
+  <div id="pickBox" style="margin-top:10px"><label for="pick">Book</label><select id="pick" size="6"></select></div>
+  <p id="bookSays" class="soft" role="status"></p>
+</section>
+
+<section>
+  <h2>Pen</h2>
+  <p class="soft">Connects to the Scanmarker Air without its own app. Close that app first: the pen talks to one device at a time.</p>
+  <div class="row"><label for="hand" style="margin:0">I scan with my</label><select id="hand" style="width:auto"><option value="left">left hand, right to left</option><option value="right">right hand, left to right</option><option value="auto">either hand</option></select><button id="penGo">Connect pen</button><button id="penSave" hidden>Save pen recording</button><span id="penSays" class="soft" role="status"></span></div>
+</section>
+
+<section>
+  <h2><label for="scans" style="margin:0">Scans</label></h2>
+  <p class="soft">With the pen connected, just scan: lines appear here and the search starts by itself. You can also type or paste. Leave a blank line between separate highlights.</p>
+  <textarea id="scans" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:10px"><button class="main" id="go">Find in book</button><span id="matchSays" class="soft" role="status"></span></div>
+  <div id="hits" style="margin-top:12px"></div>
+</section>
+
+<section>
+  <h2>Send highlights to</h2>
+  <div id="apps"></div>
+  <div class="row" style="margin-top:8px"><button class="main" id="send" disabled>Send highlights</button></div>
+  <div id="sent" role="status"></div>
+</section>
+</main>
+<script>
+const phone = '{{DEVICE}}' === 'phone';
+document.documentElement.classList.toggle('phone', phone);
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const names = { zotero: 'Zotero', readwise: 'Readwise', bookfusion: 'BookFusion' };
+const lists = {}, ready = {}, choice = {}, on = { zotero: true, readwise: true, bookfusion: true };
+let book = null, hits = [];
+
+async function ask(action, body) {
+  const raw = body instanceof Blob;
+  let r;
+  try { r = await fetch('/api/' + action, { method: 'POST', headers: { 'X-Token': '{{TOKEN}}' }, body: raw ? body : JSON.stringify(body || {}) }); }
+  catch { throw new Error('The app has stopped. Close it and open it again.'); }
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error);
+  return data;
+}
+const say = (id, text, kind = 'soft') => { $(id).className = kind; $(id).textContent = text; };
+const plain = s => (s || '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+// The same book in another app: most words of the title in common.
+function twin(list, title) {
+  const want = new Set(plain(title).split(' ').filter(w => w.length > 2));
+  let best = null, top = 0;
+  for (const b of list) {
+    const has = new Set(plain(b.title).split(' ').filter(w => w.length > 2));
+    const both = [...want].filter(w => has.has(w)).length, score = both / Math.max(1, Math.min(want.size, has.size)) - Math.abs(want.size - has.size) * .01;
+    if (score > top) { top = score; best = b; }
+  }
+  return top > .75 ? best : null;
+}
+
+async function load(where, again) {
+  if (!lists[where] || again) lists[where] = await ask('books', { from: where, again: !!again });
+  return lists[where];
+}
+
+async function showBooks() {
+  const where = $('source').value, file = where === 'file';
+  $('findBox').hidden = $('pickBox').hidden = file; $('fileBox').hidden = !file;
+  if (file) return say('bookSays', '');
+  say('bookSays', 'Loading your ' + names[where] + ' books…');
+  try {
+    const all = await load(where), q = plain($('find').value).split(' ').filter(Boolean);
+    if ($('source').value !== where) return;
+    const some = all.filter(b => q.every(w => plain(b.title + ' ' + b.author).includes(w)));
+    $('pick').replaceChildren(...some.slice(0, 200).map(b => el('option', { value: b.id, textContent: `${b.title}${b.author ? ', ' + b.author : ''} (${b.format})` })));
+    if (!book) say('bookSays', some.length ? `${some.length} books` : 'No books match that search.');
+    else tellBook();
+  } catch (e) { $('pick').replaceChildren(); say('bookSays', e.message, 'error'); }
+}
+const tellBook = () => say('bookSays', `Open: ${book.title}`, 'ok');
+
+async function opened(b) {
+  book = b; hits = []; showHits(); tellBook(); $('sent').replaceChildren();
+  for (const k of Object.keys(choice)) delete choice[k];
+  if (book.from in names) choice[book.from] = book.id;
+  $('scans').focus();
+  await showApps();
+}
+
+$('source').onchange = showBooks;
+$('find').oninput = showBooks;
+$('pick').onchange = async () => {
+  const from = $('source').value, b = lists[from].find(x => x.id === $('pick').value);
+  say('bookSays', 'Opening ' + b.title + '…');
+  try { const got = await ask('open_from', { from, id: b.id }); await opened({ from, id: b.id, title: b.title, author: b.author, kind: got.kind }); }
+  catch (e) { book = null; say('bookSays', e.message, 'error'); }
+};
+$('file').onchange = async () => {
+  const f = $('file').files[0]; if (!f) return;
+  say('bookSays', 'Opening ' + f.name + '…');
+  try { const got = await ask('open_file', f); await opened({ from: 'file', id: got.id, title: got.title || f.name.replace(/\.\w+$/, ''), author: got.author, kind: got.kind }); }
+  catch (e) { book = null; say('bookSays', e.message, 'error'); }
+};
+
+$('go').onclick = async () => {
+  if (!book) return say('matchSays', 'Open a book first.', 'error');
+  if (!$('scans').value.trim()) return say('matchSays', 'Scan or paste some text first.', 'error');
+  $('go').disabled = true; say('matchSays', 'Looking…');
+  try {
+    const rows = await ask('match', { from: book.from, id: book.id, text: $('scans').value });
+    // Searching again as more scans arrive keeps the ticks and notes already made.
+    const before = new Map(hits.map(h => [h.scan, h]));
+    hits = rows.map(r => {
+      const h = { ...r, use: r.status === 'found', at: 0, note: '' }, old = before.get(r.scan);
+      return old && old.status === r.status && old.places.length === r.places.length ? { ...h, use: old.use, at: old.at, note: old.note } : h;
+    });
+    const n = s => rows.filter(r => r.status === s).length;
+    say('matchSays', [`${n('found')} found`, n('review') && `${n('review')} to check`, n('missing') && `${n('missing')} not found`].filter(Boolean).join(', '));
+    $('sent').replaceChildren(); showHits();
+  } catch (e) { say('matchSays', e.message, 'error'); }
+  $('go').disabled = false;
+  if (again) { again = false; look(); }
+};
+
+let typing;
+let again = false;
+// Searches now, or once the search under way is done.
+function look() {
+  if (!book || !$('scans').value.trim()) return;
+  if ($('go').disabled) again = true; else $('go').click();
+}
+$('scans').oninput = () => { clearTimeout(typing); typing = setTimeout(look, 1000); };
+
+let penOn = false, penTimer, penSeen = null, penNews = -1, penTrouble = '';
+async function penLook() {
+  clearTimeout(penTimer);
+  try {
+    const p = await ask('pen_status', { after: penSeen ?? 0, seen: penNews, wait: 20 });
+    if (penSeen !== null && p.lines.length) {
+      const text = p.lines.filter(l => l.text).map(l => l.text).join('\n');
+      penTrouble = p.lines.at(-1).why || '';
+      if (text) {
+        const box = $('scans');
+        box.value += (box.value && !box.value.endsWith('\n') ? '\n' : '') + text + '\n';
+        box.scrollTop = box.scrollHeight; look();
+      }
+    }
+    penSeen = p.read; penNews = p.version;
+    penOn = p.state !== 'off';
+    if (document.activeElement !== $('hand')) $('hand').value = p.hand;
+    $('penGo').textContent = penOn ? 'Disconnect pen' : 'Connect pen';
+    $('penSave').hidden = !p.scans;
+    const n = p.scans ? ` ${p.scans} scan${p.scans > 1 ? 's' : ''} recorded.` : '';
+    say('penSays', p.state === 'connected' ? (penTrouble || (p.reading ? 'Reading…' : 'Connected. Scan away.')) : p.state === 'looking' ? (p.why || 'Looking for the pen…') + n : (p.why + n).trim(), p.state === 'connected' ? (penTrouble ? 'error' : 'ok') : 'soft');
+    penTimer = setTimeout(penLook, 0);         // the answer comes as soon as there is news
+  } catch (e) { say('penSays', e.message, 'error'); penTimer = setTimeout(penLook, 3000); }
+}
+$('penGo').onclick = async () => { penTrouble = ''; try { await ask(penOn ? 'pen_stop' : 'pen_start'); localStorage.setItem('pen', penOn ? '' : 'on'); } catch (e) { say('penSays', e.message, 'error'); } };
+$('hand').onchange = () => ask('pen_hand', { hand: $('hand').value }).catch(e => say('penSays', e.message, 'error'));
+$('penSave').onclick = async () => {
+  try {
+    if (window.Phone) return window.Phone.share('pen-recording.json', JSON.stringify(await ask('pen_recording')));
+    const url = URL.createObjectURL(new Blob([JSON.stringify(await ask('pen_recording'))], { type: 'application/json' }));
+    el('a', { href: url, download: 'pen-recording.json' }).click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) { say('penSays', e.message, 'error'); }
+};
+
+function showHits() {
+  $('hits').replaceChildren(...hits.map((h, i) => {
+    if (h.status === 'missing') return el('div', { className: 'hit' }, el('span'), el('div', {}, el('p', { textContent: h.scan }), el('p', { className: 'error', textContent: 'Not found in this book. Scan it again, or add a few more words.' })));
+    const p = h.places[h.at], box = el('input', { type: 'checkbox', checked: h.use, ariaLabel: 'Send this highlight' });
+    box.onchange = () => { h.use = box.checked; count(); };
+    const body = el('div', {}, el('p', { className: 'soft', textContent: p.label }),
+      el('p', {}, el('span', { className: 'near', textContent: '…' + p.before }), el('mark', { textContent: p.quote }), el('span', { className: 'near', textContent: p.after + '…' })));
+    if (h.status === 'review') {
+      body.append(el('p', { className: 'error', textContent: h.places.length > 1 ? `These words are in ${h.places.length} places. Pick the right one, then tick it.` : 'This is a rough match. Tick it if it is right.' }), el('p', { className: 'soft', textContent: 'Scan: ' + h.scan }));
+      if (h.places.length > 1) {
+        const s = el('select', { ariaLabel: 'Place in the book' }, ...h.places.map((q, k) => el('option', { value: k, textContent: `${q.label}: …${q.before.slice(-30)}[…]${q.after.slice(0, 30)}…` })));
+        s.value = h.at; s.onchange = () => { h.at = +s.value; showHits(); }; body.append(s);
+      }
+    }
+    const note = el('input', { type: 'text', value: h.note, placeholder: 'Note (optional)', ariaLabel: 'Note' });
+    note.oninput = () => h.note = note.value; note.style.marginTop = '8px'; body.append(note);
+    return el('div', { className: 'hit' }, box, body);
+  }));
+  count();
+}
+function count() {
+  const n = hits.filter(h => h.use).length;
+  $('send').disabled = !n || !Object.keys(names).some(a => on[a] && ready[a]?.ready);
+  $('send').textContent = n ? `Send ${n} highlight${n > 1 ? 's' : ''}` : 'Send highlights';
+}
+
+async function showApps() {
+  Object.assign(ready, await ask('status'));
+  const rows = [];
+  for (const app of Object.keys(names)) {
+    const right = el('div'), box = el('input', { type: 'checkbox', checked: on[app], id: 'on-' + app });
+    box.onchange = () => { on[app] = box.checked; count(); };
+    rows.push(el('div', { className: 'app' }, el('div', {}, el('label', {}, box, ' ' + names[app])), right));
+    if (!ready[app].ready) {
+      if (app === 'zotero' && ready.zotero.online) askZotero(right);
+      else if (app === 'zotero') { const b = el('button', { textContent: 'Try again' }); b.onclick = () => { delete lists.zotero; showBooks(); showApps(); }; right.append(el('p', { className: 'error', textContent: ready.zotero.why }), b); }
+      if (app === 'readwise') askReadwise(right);
+      if (app === 'bookfusion') askBookFusion(right);
+      continue;
+    }
+    if (!book) { right.append(el('p', { className: 'soft', textContent: 'Ready' })); continue; }
+    right.append(el('p', { className: 'soft', textContent: 'Looking for this book…' }));
+    fillChoice(app, right);
+  }
+  $('apps').replaceChildren(...rows); count();
+}
+
+async function fillChoice(app, right) {
+  try {
+    const mine = book, all = await load(app);
+    if (mine !== book) return;
+    if (!(app in choice)) choice[app] = twin(all, book.title)?.id || '';
+    const none = app === 'readwise' ? 'Highlights list only' : 'Choose the book';
+    const s = el('select', { ariaLabel: names[app] + ' book' }, el('option', { value: '', textContent: none }), ...all.map(b => el('option', { value: b.id, textContent: `${b.title}${b.author ? ', ' + b.author : ''} (${b.format})` })));
+    s.value = choice[app]; s.onchange = () => choice[app] = s.value;
+    const again = el('button', { textContent: 'Refresh list' }); again.onclick = async () => { again.disabled = true; delete choice[app]; try { await load(app, true); } catch {} fillChoice(app, right); };
+    right.replaceChildren(el('div', { className: 'row' }, el('div', { className: 'grow' }, s), again));
+    if (app === 'readwise') right.append(el('p', { className: 'soft', textContent: 'Pick the book if you keep a copy in Reader, and the highlight is marked on its page. Otherwise it goes in your Readwise highlights.' }));
+  } catch (e) { right.replaceChildren(el('p', { className: 'error', textContent: e.message })); }
+}
+
+function askZotero(right) {
+  const link = 'https://www.zotero.org/settings/keys/new?' + new URLSearchParams({ name: 'Analog to Digital Highlighter', library_access: 1, notes_access: 1, write_access: 1 });
+  const key = el('input', { type: 'password', autocomplete: 'off', id: 'zk' }), go = el('button', { textContent: 'Connect Zotero' }), msg = el('p', { className: 'error' });
+  go.onclick = async () => { try { await ask('connect_zotero', { token: key.value }); delete lists.zotero; showBooks(); showApps(); } catch (e) { msg.textContent = e.message; } };
+  right.append(el('label', { htmlFor: 'zk' }, 'Key from ', el('a', { href: link, target: '_blank', rel: 'noopener', textContent: 'zotero.org' }), ' (sign in, press Save Key and copy it)'), el('div', { className: 'row' }, el('div', { className: 'grow' }, key), go), msg);
+}
+function askReadwise(right) {
+  const key = el('input', { type: 'password', autocomplete: 'off', id: 'rw' }), go = el('button', { textContent: 'Connect Readwise' }), msg = el('p', { className: 'error' });
+  go.onclick = async () => { try { await ask('connect_readwise', { token: key.value }); showApps(); } catch (e) { msg.textContent = e.message; } };
+  right.append(el('label', { htmlFor: 'rw' }, 'Access token from ', el('a', { href: 'https://readwise.io/access_token', target: '_blank', rel: 'noopener', textContent: 'readwise.io/access_token' })), el('div', { className: 'row' }, el('div', { className: 'grow' }, key), go), msg);
+}
+function askBookFusion(right) {
+  const go = el('button', { textContent: 'Connect BookFusion' }), msg = el('div');
+  go.onclick = async () => {
+    go.disabled = true;
+    try {
+      const d = await ask('connect_bookfusion');
+      msg.replaceChildren(el('p', {}, 'Open ', el('a', { href: d.link, target: '_blank', rel: 'noopener', textContent: 'bookfusion.com/device' }), ' and enter this code. BookFusion will call this app “KOReader”.'), el('p', { className: 'code', textContent: d.code }));
+      for (;;) { await new Promise(r => setTimeout(r, d.every * 1000)); if (!(await ask('poll_bookfusion')).waiting) break; }
+      showApps();
+    } catch (e) { msg.replaceChildren(el('p', { className: 'error', textContent: e.message })); go.disabled = false; }
+  };
+  right.append(go, msg);
+}
+
+$('send').onclick = async () => {
+  const items = hits.filter(h => h.use).map(h => ({ quote: h.places[h.at].quote, near: h.places[h.at].near, note: h.note }));
+  $('send').disabled = true; $('sent').replaceChildren();
+  for (const app of Object.keys(names)) {
+    if (!on[app] || !ready[app]?.ready) continue;
+    const line = el('p', { textContent: names[app] + ': sending…' }); $('sent').append(line);
+    if (app !== 'readwise' && !choice[app]) { line.textContent = `${names[app]}: skipped, because no book is chosen there.`; line.className = 'error'; continue; }
+    if (app === 'zotero' && !phone) line.textContent = 'Zotero: sending. If Zotero asks for permission, choose “Always Allow”.';
+    try {
+      const rows = await ask('send', { to: app, id: choice[app] || '', from: book.from, from_id: book.id, title: book.title, author: book.author, items });
+      const n = r => rows.filter(x => x.result === r).length;
+      const parts = [n('sent') && `${n('sent')} added`, n('already') && `${n('already')} already there`, n('lost') && `${n('lost')} not found in that copy of the book`, n('failed') && `${n('failed')} refused`].filter(Boolean);
+      line.textContent = `${names[app]}: ${parts.join(', ')}.`; line.className = n('lost') || n('failed') ? 'error' : 'ok';
+      for (const r of rows.filter(x => x.result === 'lost' || x.result === 'failed')) $('sent').append(el('p', { className: 'soft', textContent: r.quote }));
+    } catch (e) { line.textContent = `${names[app]}: ${e.message}`; line.className = 'error'; }
+  }
+  count();
+};
+
+(localStorage.getItem('pen') ? ask('pen_start').catch(() => {}) : Promise.resolve()).then(penLook); showBooks(); showApps().catch(e => say('bookSays', e.message, 'error'));
+</script>
+</body>
+</html>
