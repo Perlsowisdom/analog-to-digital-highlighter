@@ -75,8 +75,9 @@ class Pen:
             data = self.todo.get()
             try:
                 import reader
+                begun = time.time()
                 text, sure = reader.words(data, self.hand, self.fits)
-                line = {"text": text, "sure": round(sure, 2)}
+                line = {"text": text, "sure": round(sure, 2), "took": round(time.time() - begun, 2)}
             except Exception as e:
                 if type(e).__name__ != "Unreadable":
                     import traceback

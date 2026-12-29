@@ -10,9 +10,10 @@ import numpy as np
 import jbig
 
 GOOD_ENOUGH = 0.55
-CLEAR = 1.93        # sure of the place in the open book too
+CLEAR = 1.90        # sure of the place in the open book too
 HEIGHT = 48         # of the lines the recognition was taught with
 _model = None
+_usual: dict[str, int] = {}     # how the pen was last held, for each hand
 _lock = threading.Lock()
 _ready = threading.Event()
 
@@ -190,13 +191,26 @@ def recognise(line: np.ndarray, width: float) -> tuple[str, float]:
     return "".join(_model.letters[i] for i in best[take]).strip(), float(sure[take].mean())
 
 
+class Lazy:
+    """The tidied versions of a picture, made when they are needed."""
+    def __init__(self, image: np.ndarray):
+        self.image, self.made = image, None
+
+    def __iter__(self):
+        self.made = self.made or tidy(self.image)
+        return iter(self.made)
+
+    def __getitem__(self, n: int) -> np.ndarray:
+        return list(self)[n]
+
+
 def words(data: bytes, hand: str = "auto", fits=None) -> tuple[str, float]:
     """The text of a scan and how sure it is.
 
     hand: left, right or auto. fits: how well a text fits the open book, from 0 to 1; it settles
     which reading to take.
     """
-    ways = [tidy(image) for image in turned(picture(data), hand)]
+    ways = [Lazy(image) for image in turned(picture(data), hand)]
     if not _ready.wait(60):
         raise Unreadable("The text recognition didn't start. Close the app and open it again.")
     readings: dict[str, float] = {}
@@ -209,15 +223,22 @@ def words(data: bytes, hand: str = "auto", fits=None) -> tuple[str, float]:
         fit = fits(text) if fits and len(text) >= 12 else 0
         return sure if not fit else 1 + fit
 
-    first = []
-    for lines in ways:
-        first.append(read(lines[0], 0.5))
-        if first[-1] > CLEAR:
+    # The way the pen was held last time comes first, and mostly settles it.
+    first: dict[int, float] = {}
+    for i in sorted(range(len(ways)), key=lambda i: i != _usual.get(hand)):
+        first[i] = read(ways[i][0], 0.5)
+        if first[i] > 1.6:
+            for width in (0.75, 0.35):
+                if first[i] <= CLEAR:
+                    first[i] = max(first[i], read(ways[i][0], width))
+        if first[i] > CLEAR:
+            _usual[hand] = i
             return best(readings, fits)
     for i, lines in enumerate(ways):
         first[i] = max(first[i], read(lines[0], 0.3), read(lines[0], 0.75))
-    lines = ways[max(range(len(ways)), key=first.__getitem__)]
-    if max(first) <= CLEAR:
+    way = max(first, key=first.__getitem__)
+    lines = ways[way]
+    if first[way] <= CLEAR:
         # A slow hand stretches the letters, so a few widths are tried.
         for line, widths in zip(lines, ((0.4, 0.25, 1.0), (0.35, 0.6))):
             if any(read(line, width) > CLEAR for width in widths):

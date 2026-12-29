@@ -84,6 +84,7 @@ async def main():
                 adb("shell", "am", "broadcast", "-n", f"{NAME}/.PretendPen", "--es", "scan", scan)
                 await until(f"$('scans').value.trim().split('\\n').filter(Boolean).length >= {n}")
                 print(name, "scan", n, "read after", round(time.time() - begun, 2), "s")
+            print("reading took", await run("return (await ask('pen_status')).lines.map(l => l.took)"))
             await until("document.querySelector('.hit mark')?.textContent.includes('and')")
             found = await run("return document.querySelector('.hit mark').textContent")
             print(name, "found:", found)
