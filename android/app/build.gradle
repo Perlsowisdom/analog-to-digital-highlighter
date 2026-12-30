@@ -41,7 +41,8 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     sourceSets { main { assets.srcDirs = ['src/main/assets', '../../model'] } }
-    androidResources { noCompress 'onnx' }
+    // A smaller download, for some more room on the phone.
+    packaging { jniLibs { useLegacyPackaging true } }
 }
 
 chaquopy {

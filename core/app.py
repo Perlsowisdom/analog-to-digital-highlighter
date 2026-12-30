@@ -26,7 +26,7 @@ import matcher
 import pen
 
 NAME = "Analog to Digital Highlighter"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 HERE = Path(__file__).resolve().parent
 ZOTERO = "http://127.0.0.1:23119"
 ZOTERO_ONLINE = "https://api.zotero.org"
