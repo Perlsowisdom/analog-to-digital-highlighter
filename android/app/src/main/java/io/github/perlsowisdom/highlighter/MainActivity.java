@@ -126,8 +126,14 @@ public class MainActivity extends Activity {
 
     /** One screen back, and from the first one out of the app, which keeps the book and the scans. */
     private void back() {
-        if (web != null && web.canGoBack()) web.goBack();
-        else moveTaskToBack(true);
+        if (web == null) {
+            moveTaskToBack(true);
+            return;
+        }
+        // The page knows its own screens. WebView.canGoBack leaves out those that opened without a tap.
+        web.evaluateJavascript("typeof at === 'object' && at.depth > 0 && (back(), true)", went -> {
+            if (!"true".equals(went)) moveTaskToBack(true);
+        });
     }
 
     @Override protected void onDestroy() {
