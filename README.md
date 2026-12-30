@@ -1,6 +1,6 @@
 # Analog to Digital Highlighter
 
-Scan a line in a paper book with a Scanmarker Air pen, and the same words are highlighted in your ebook: in Zotero, Readwise and BookFusion.
+Scan a line in a paper book with a Scanmarker Air pen, and the same words are highlighted in your ebook: in Zotero, Readwise, BookFusion and calibre.
 
 The app connects to the pen itself, reads the scan on your own device and finds the words in the book. It works on Windows and Android.
 
@@ -10,7 +10,7 @@ Download the newest version from the [releases page](https://github.com/Perlsowi
 
 ## Use
 
-1. Open the app and choose the book: from Zotero, from BookFusion, or a file (EPUB or PDF).
+1. Open the app and choose the book: from Zotero, BookFusion, calibre (on Windows), or a file (EPUB or PDF).
 2. Turn the pen on, close Scanmarker's own app everywhere, and press **Connect pen**. The pen talks to one device at a time. After the first time, the app connects by itself when it opens.
 3. Under **Settings**, choose the hand you scan with. Left goes from right to left, right goes from left to right.
 4. Scan line by line. Each highlight shows up as a card, and lines that follow each other in the book become one highlight.
@@ -29,11 +29,12 @@ A highlight uses the ebook's own words, so misread letters don't end up in your 
 - **Zotero on Android:** goes through your library on zotero.org, with a key you make there. The book's file has to be in Zotero's online storage. Highlights show up in Zotero elsewhere after it syncs.
 - **Readwise:** paste the token from [readwise.io/access_token](https://readwise.io/access_token).
 - **BookFusion:** press Connect and enter the code at bookfusion.com/device. BookFusion shows the app as "KOReader", because this uses the same connection as BookFusion's KOReader plugin.
+- **calibre:** on Windows only, with calibre installed on the same computer. There is nothing to connect. The highlights show up in calibre's own ebook viewer the next time you open the book there. calibre itself can be open or closed.
 
 ### Limits
 
 - Books with DRM and PDFs that are only page images can't be read. Run text recognition on image PDFs first.
-- BookFusion highlights work for EPUBs, not PDFs.
+- BookFusion and calibre highlights work for EPUBs, not PDFs.
 - The newer kind of Scanmarker Air is supported. The older kind sends its pictures differently.
 
 ## Privacy
@@ -44,7 +45,7 @@ Scans are read on your device. Only the highlights that are sent, by you or auto
 
 | Folder | What it is |
 | --- | --- |
-| `core` | What Windows and Android share, in Rust: `jbig.rs` unpacks the pen's pictures, `reader.rs` turns them into words, `matcher.rs` finds the words in the book, `zotero.rs`, `readwise.rs` and `bookfusion.rs` talk to those services, `app.rs` joins it all, and `page.html` is what you see. |
+| `core` | What Windows and Android share, in Rust: `jbig.rs` unpacks the pen's pictures, `reader.rs` turns them into words, `matcher.rs` finds the words in the book, `zotero.rs`, `readwise.rs` and `bookfusion.rs` talk to those services, `calibre.rs` runs `calibre.py` inside calibre, `app.rs` joins it all, and `page.html` is what you see. |
 | `desktop` | The Windows app and its installer. |
 | `android` | The Android app: its Java part, and `native`, which joins it to the shared part. |
 | `core/tests`, `tests` | Tests. They use stand-ins for the online services. |
@@ -58,6 +59,6 @@ Build the Android app with `rustup target add aarch64-linux-android`, then `grad
 
 To release a version, change the version in `Cargo.toml` and run the [Build and test](https://github.com/Perlsowisdom/analog-to-digital-highlighter/actions/workflows/build.yml) workflow with Publish ticked, or push a tag with the same number, such as `v1.2.3`. GitHub then builds, tests, signs and publishes it.
 
-Run the tests with `python tools/get_model.py`, `python tools/get_parts.py linux` (or `windows`), and `cargo test --release -p highlighter`.
+Run the tests with `python tools/get_model.py`, `python tools/get_parts.py linux` (or `windows`), and `cargo test --release -p highlighter`. With calibre installed, `python tests/calibre.py PROGRAM` tests that part with a library of its own.
 
-This project isn't connected with Scanmarker, Zotero, Readwise or BookFusion. See the [privacy policy](PRIVACY.md), and [THIRD-PARTY.md](THIRD-PARTY.md) for the software it includes.
+This project isn't connected with Scanmarker, Zotero, Readwise, BookFusion or calibre. See the [privacy policy](PRIVACY.md), and [THIRD-PARTY.md](THIRD-PARTY.md) for the software it includes.

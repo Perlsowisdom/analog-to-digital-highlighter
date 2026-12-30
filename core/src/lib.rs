@@ -5,6 +5,7 @@
 
 pub mod app;
 mod bookfusion;
+mod calibre;
 mod epub;
 mod jbig;
 pub mod log;
