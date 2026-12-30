@@ -118,22 +118,40 @@ async def main():
     print("page: ok")
 
 
-def starts(times: int = 12):
-    """Opens the app from nothing, over and over: everything loads at once then."""
-    for n in range(times):
-        adb("shell", "am", "force-stop", NAME)
-        adb("shell", "am", "start", "-W", "-n", f"{NAME}/{CODE}.MainActivity")
-        first = adb("shell", "pidof", NAME).split()
-        time.sleep(4)
-        assert first and adb("shell", "pidof", NAME).split()[:1] == first[:1], f"The app stopped by itself at start {n + 1}."
-    print("started", times, "times")
+def taken_down() -> bool:
+    """Whether Android ended the app because Google Play services stopped. WebView uses its fonts, so that ends every
+    app with a page in it. In a fresh emulator Play services restarts now and then. Any other end is the app's own."""
+    return bool(re.search(rf"Killing \d+:{NAME}/\S+ .*depends on provider com\.google\.android\.gms/", adb("logcat", "-d")))
+
+
+def again(what, *args):
+    """Does it once more for each time that Play services took the app down, at most three times."""
+    for left in (3, 2, 1, 0):
+        adb("logcat", "-c")
+        try:
+            return what(*args)
+        except (Exception, SystemExit):
+            if not left or not taken_down():
+                raise
+            print("Play services stopped, and Android ended the app with it. Once more.")
+
+
+def start(n: int):
+    """Opens the app from nothing. Everything loads at once then."""
+    adb("shell", "am", "force-stop", NAME)
+    adb("shell", "am", "start", "-W", "-n", f"{NAME}/{CODE}.MainActivity")
+    first = adb("shell", "pidof", NAME).split()
+    time.sleep(4)
+    assert first and adb("shell", "pidof", NAME).split()[:1] == first[:1], f"The app stopped by itself at start {n}."
+    crashes = adb("logcat", "-d", "-b", "crash")
+    assert NAME not in crashes, "Something crashed."
 
 
 try:
-    asyncio.run(main())
-    starts()
-    crashes = adb("logcat", "-d", "-b", "crash")
-    assert NAME not in crashes, "Something crashed."
+    again(lambda: asyncio.run(main()))
+    for n in range(12):
+        again(start, n + 1)
+    print("started 12 times")
 except BaseException:
     print("CRASHES", adb("logcat", "-d", "-b", "crash"))
     print("LAST", "\n".join(l for l in adb("logcat", "-d", "-t", "1500").splitlines()
