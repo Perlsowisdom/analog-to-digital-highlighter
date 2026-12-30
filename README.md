@@ -15,7 +15,11 @@ Download the newest version from the [releases page](https://github.com/Perlsowi
 3. Under **Settings**, choose the hand you scan with. Left goes from right to left, right goes from left to right.
 4. Scan line by line. Each highlight shows up as a card, and lines that follow each other in the book become one highlight.
 5. A card marked **In 3 places**, **Rough match** or **Not found** needs a look from you. The rest is ready.
-6. Press **Send** and choose the apps. The app remembers your choice for each book.
+6. A highlight is sent by itself 15 seconds after your last scan if the app is certain of its place: nearly all letters are right, the beginning and end are, and no other place in the book is like it. For the others, press **Send** and choose the apps. The app remembers your choice for each book.
+
+You can add a note to a highlight before or after it is sent. A note added later goes to the same apps.
+
+To send everything yourself, choose **Manual** under **Settings**, **Sending**.
 
 A highlight uses the ebook's own words, so misread letters don't end up in your notes. Sending twice doesn't add it twice.
 
@@ -34,7 +38,7 @@ A highlight uses the ebook's own words, so misread letters don't end up in your 
 
 ## Privacy
 
-Scans are read on your device. Only the highlights you send, and requests for your own books, go to Zotero, Readwise and BookFusion. When it opens, the app also asks GitHub for the number of the newest version. Sign-ins are kept in Windows Credential Manager, or encrypted with Android's key store. The app's page is served to the device itself only, and only to the app's own window.
+Scans are read on your device. Only the highlights that are sent, by you or automatically, and requests for your own books, go to Zotero, Readwise and BookFusion. When it opens, the app also asks GitHub for the number of the newest version. Sign-ins are kept in Windows Credential Manager, or encrypted with Android's key store. The app's page is served to the device itself only, and only to the app's own window.
 
 ## The code
 

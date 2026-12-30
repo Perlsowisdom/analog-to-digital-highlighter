@@ -18,6 +18,8 @@ pub struct Services {
     pub leaks: Mutex<Vec<String>>,
     /// What was sent, by address.
     pub received: Mutex<Vec<(String, Value)>>,
+    /// Changes to what was sent before.
+    pub changed: Mutex<Vec<(String, Value)>>,
     pub release: Mutex<Value>,
 }
 
@@ -34,6 +36,7 @@ impl Services {
             annotations: Mutex::default(),
             leaks: Mutex::default(),
             received: Mutex::default(),
+            changed: Mutex::default(),
             release: Mutex::new(json!({})),
         });
         let shared = services.clone();
@@ -81,6 +84,9 @@ impl Services {
         if method == "POST" {
             self.received.lock().unwrap().push((path.to_owned(), body.clone()));
         }
+        if method == "PATCH" {
+            self.changed.lock().unwrap().push((path.to_owned(), body.clone()));
+        }
         // Zotero, on the computer and online
         if path == "/stored-file" {
             if headers.contains_key("authorization") || headers.contains_key("zotero-api-key") {
@@ -105,11 +111,19 @@ impl Services {
             }
             let mut annotations = self.annotations.lock().unwrap();
             if path.contains("/children") {
-                return total(annotations.iter().map(|a| json!({"data": a})).collect());
+                return total(annotations.iter().enumerate().map(|(i, a)| json!({"key": format!("NOTE{i}"), "version": 3, "data": a})).collect());
             }
             if method == "POST" {
                 let sent = body.as_array().unwrap();
-                annotations.extend(sent.iter().cloned());
+                for a in sent {
+                    match a["key"].as_str().and_then(|k| k.strip_prefix("NOTE")) {
+                        Some(i) => {
+                            self.changed.lock().unwrap().push((path.to_owned(), a.clone()));
+                            annotations[i.parse::<usize>().unwrap()]["annotationComment"] = a["annotationComment"].clone();
+                        }
+                        None => annotations.push(a.clone()),
+                    }
+                }
                 let done: serde_json::Map<_, _> =
                     sent.iter().enumerate().map(|(i, a)| (i.to_string(), a.clone())).collect();
                 return ok(json!({"successful": done, "failed": {}}));
@@ -130,12 +144,15 @@ impl Services {
             // Readwise
             "/api/v2/auth/" if header("authorization") == format!("Token {KEY}") => (204, vec![], vec![]),
             "/api/v2/auth/" => (401, vec![], vec![]),
-            "/api/v2/highlights/" => ok(json!([])),
+            "/api/v2/highlights/" => ok(json!([{"id": 4, "modified_highlights": [8, 9]}])),
+            "/api/v2/highlights/8/" => ok(json!({"id": 8, "text": "other words"})),
+            "/api/v2/highlights/9/" => ok(json!({"id": 9, "text": super::PASSAGE})),
             // BookFusion
             "/api/user/auth/device" => ok(json!({"device_code": "d", "user_code": "ABCD", "interval": 1})),
             "/api/user/auth/token" => ok(json!({"access_token": KEY})),
             "/api/user/books/77/download" => ok(json!({"url": elsewhere})),
             "/api/user/highlights" => (201, json!({"id": 1}).to_string().into_bytes(), vec![]),
+            "/api/user/highlights/1" if method == "PATCH" => ok(json!({"id": 1})),
             _ => (404, b"Not found".to_vec(), vec![]),
         }
     }

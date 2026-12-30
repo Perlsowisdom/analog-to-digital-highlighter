@@ -38,6 +38,10 @@ fn id(value: &Value) -> String {
 
 impl BookFusion {
     fn call(&self, path: &str, body: &Value, signed: bool) -> Result<Answer, Problem> {
+        self.ask("POST", path, body, signed)
+    }
+
+    fn ask(&self, method: &str, path: &str, body: &Value, signed: bool) -> Result<Answer, Problem> {
         let mut headers = vec![("Accept", "application/json; api_version=10")];
         let sign_in;
         if signed {
@@ -45,7 +49,7 @@ impl BookFusion {
             sign_in = format!("Bearer {token}");
             headers.push(("Authorization", &sign_in));
         }
-        let answer = reach("BookFusion", "POST", &format!("{}{path}", self.address), &headers, Some(body), 30)?;
+        let answer = reach("BookFusion", method, &format!("{}{path}", self.address), &headers, Some(body), 30)?;
         if signed && answer.status == 401 {
             self.device.keep("bookfusion", None);
             return Err(problem("BookFusion signed this app out. Connect it again."));
@@ -134,6 +138,18 @@ impl BookFusion {
         Ok(answer.body)
     }
 
+    fn renote(&self, highlight: &Value, note: &str) -> Result<&'static str, Problem> {
+        if highlight.is_null() {
+            return Ok("failed");
+        }
+        let answer = self.ask("PATCH", &format!("/api/user/highlights/{}", id(highlight)), &json!({"note": note}), true)?;
+        if matches!(answer.status, 200 | 204) {
+            return Ok("noted");
+        }
+        crate::log::note(&format!("BookFusion refused a note: {} {}", answer.status, answer.said()));
+        Ok("failed")
+    }
+
     pub fn send(&self, book_id: &str, book: &Book, items: &[Item], sent: &Sent) -> Result<Rows, Problem> {
         if !matches!(book.kind, Kind::Epub(_)) {
             return Err(problem("BookFusion only takes placed highlights for EPUB books, and this one is a PDF."));
@@ -147,7 +163,7 @@ impl BookFusion {
             };
             let key = Sent::key("bookfusion", book_id, &format!("{}:{}-{}", span.section, span.start, span.end));
             if sent.has(&key) {
-                rows.push(("already", quote));
+                rows.push((if item.was.is_some() { self.renote(&sent.id(&key), &item.note)? } else { "already" }, quote));
                 continue;
             }
             let mut body = json!({"book_id": Self::number(book_id)?, "color": COLOR, "quote_text": book.quote(&span)});

@@ -5,7 +5,7 @@ use crate::app::{problem, Device, Item, Problem, Rows, COLOR};
 use crate::matcher::Book;
 use crate::net::{reach, request, string, unquote, Answer};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::io::{Cursor, Read};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -291,10 +291,10 @@ impl Zotero {
         let mut rows = Rows::new();
         let mut new: Vec<(usize, Value)> = Vec::new();
         let children = self.all(&format!("/items/{book_id}/children"))?;
-        let mut there: HashSet<String> = children
-            .iter()
+        let mut there: HashMap<String, Value> = children
+            .into_iter()
             .filter(|c| c["data"]["itemType"] == "annotation")
-            .map(|c| string(&c["data"]["annotationPosition"]))
+            .map(|c| (string(&c["data"]["annotationPosition"]), c))
             .collect();
         for item in items {
             let Some(span) = book.locate(&item.quote, Some(item.near)) else {
@@ -302,10 +302,29 @@ impl Zotero {
                 continue;
             };
             let place = book.zotero(&span).map_err(problem)?;
-            if !there.insert(string(&place["annotationPosition"])) {
-                rows.push(("already", item.quote.clone()));
+            let at = string(&place["annotationPosition"]);
+            if let Some(old) = there.get(&at) {
+                let now = string(&old["data"]["annotationComment"]);
+                let Some(was) = item.was.as_ref().filter(|_| now != item.note && !old["key"].is_null()) else {
+                    rows.push(("already", item.quote.clone()));
+                    continue;
+                };
+                // What was written in Zotero itself stays.
+                let own = !now.is_empty() && now != *was;
+                let note = if own && now.contains(&item.note) {
+                    now
+                } else if own {
+                    format!("{now}\n{}", item.note)
+                } else {
+                    item.note.clone()
+                };
+                let changed = json!({"key": old["key"], "version": old["version"], "annotationComment": note});
+                let done = self.write(&json!([changed]))?;
+                let refused = done["failed"].as_object().is_some_and(|f| !f.is_empty());
+                rows.push((if refused { "failed" } else { "noted" }, item.quote.clone()));
                 continue;
             }
+            there.insert(at, Value::Null);
             rows.push(("failed", item.quote.clone()));
             let mut annotation = json!({"itemType": "annotation", "parentItem": book_id, "annotationType": "highlight",
                 "annotationText": book.quote(&span), "annotationComment": item.note, "annotationColor": COLOR, "tags": []});

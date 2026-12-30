@@ -440,6 +440,7 @@ async function look(w = work) {
     w.hits.push(...old.filter(h => !h.lines.some(l => ids.has(l))));       // typed since, so the next search finds it
   } catch (e) { w.why = e.message; }
   w.busy = false;
+  sendSoon(w);
   if (w === work) showBook();
   if (w.more) { w.more = false; look(w); }
 }
@@ -454,7 +455,7 @@ function carry(h, hits) {
   if (h.note) x.note = x.note ? x.note + '\n' + h.note : h.note;
   const same = x.places.length === h.places.length && x.scan === h.scan;
   if (same && x.status === h.status) x.at = h.at;
-  if (same) { x.sent = h.sent; x.gone = h.gone; }
+  if (same) { x.sent = h.sent; x.failed = h.failed; x.went = h.went; x.told = h.told; x.noteFailed = h.noteFailed; x.gone = h.gone; }
 }
 const hitOf = id => work?.hits.find(h => h.ids.includes(id) && !h.gone);
 const place = h => h.at === null ? h.status === 'found' ? h.places[0] : null : h.places[h.at];
@@ -525,9 +526,12 @@ function card(h) {
   } else {
     label = p.label; words = [quoted(p)];
     if (h.sent) mark = badge('check', 'Sent', 'sent');
-    if (h.note) words.push(h.sent ? el('p', { className: 'noted', textContent: h.note })
-      : el('button', { type: 'button', className: 'noted', textContent: h.note, ariaLabel: 'Edit note: ' + h.note, ...k('note'), onclick: () => openSheet('note', { hit }) }));
-    else if (!h.sent) acts.push(button('Add note', () => openSheet('note', { hit }), 'plain', k('note'), 'note'));
+    else if (h.failed) mark = badge('warn', 'Not sent');
+    else if (byItself(h) && !work.held && apps.some(app => ready[app]?.ready)) mark = badge('go', 'Sends soon', 'sent');
+    if (h.sent && h.noteFailed) mark = badge('warn', 'Note not sent');
+    if (h.note) words.push(el('button', { type: 'button', className: 'noted', textContent: h.note, ariaLabel: 'Edit note: ' + h.note, ...k('note'), onclick: () => openSheet('note', { hit }) }));
+    else acts.push(button('Add note', () => openSheet('note', { hit }), 'plain', k('note'), 'note'));
+    if (h.sent && h.noteFailed) acts.push(button('Send the note again', () => { h.noteFailed = false; sendNotes(work); showBook(); }, 'plain', k('again')));
     if (!h.sent && h.places.length > 1) acts.push(button('Change the place', () => openSheet('check', { hit }), 'plain', k('place')));
   }
   return el('article', { className: 'hit' }, el('div', { className: 'head' }, el('span', { className: 'grow small soft', textContent: label }), mark,
@@ -563,12 +567,13 @@ function showPen() {
   says.hidden = !work;
   if (says.textContent !== text) { says.className = 'small line ' + (on ? 'good' : 'soft'); says.replaceChildren(...[on && icon('check'), text].filter(Boolean)); }
   // With highlights on the screen there is no other place that says what is wrong with the pen.
-  const some = !!work && work.hits.some(h => !h.gone), why = penTrouble || work && some && work.why || (some && !on ? pen.why || (pen.state === 'off' ? 'The pen is off.' : '') : '');
+  const some = !!work && work.hits.some(h => !h.gone), why = penTrouble || work && some && (work.why || work.held) || (some && !on ? pen.why || (pen.state === 'off' ? 'The pen is off.' : '') : '');
   const box = $('trouble');
   box.hidden = !why;
   if (why && box.dataset.why !== pen.state + why) fill(box, icon('warn'), el('span', { className: 'grow', textContent: why }),
     some && pen.state === 'off' && !penTrouble && button('Connect pen', () => penSet(true)),
-    some && !penTrouble && work.why && button('Try again', () => look()));
+    some && !penTrouble && work.why && button('Try again', () => look()),
+    some && !penTrouble && !work.why && work.held && button('Send…', () => openSheet('send')));
   box.dataset.why = why ? pen.state + why : '';
 }
 async function penSet(on) {
@@ -594,9 +599,13 @@ function showSettings() {
   };
   const part = (title, ...rows) => el('div', { className: 'stack' }, el('h2', { textContent: title }), el('div', { className: 'group' }, rows.filter(Boolean)));
   const on = pen.state !== 'off';
+  const ways = [[true, 'Automatic'], [false, 'Manual']].map(([value, name]) => el('label', {},
+    el('input', { type: 'radio', className: 'pick', name: 'sending', checked: automatic === value, 'data-k': 'sending-' + name, onchange: () => setAutomatic(value) }), el('span', {}, icon('check'), name)));
   fill($('options'),
     part('Pen', row('Scanmarker Air', button(on ? 'Disconnect' : 'Connect', () => penSet(!on), '', { 'data-k': 'pen' }), pen.why || penWords()),
       el('div', { className: 'block', role: 'radiogroup', ariaLabel: 'Hand you scan with' }, el('span', { className: 'name', textContent: 'Hand you scan with' }), el('div', { className: 'hands' }, hands))),
+    part('Sending', el('div', { className: 'block', role: 'radiogroup', ariaLabel: 'Sending' }, el('div', { className: 'hands' }, ways),
+      el('p', { className: 'small soft', textContent: automatic ? `A highlight is sent ${PAUSE} seconds after your last scan if the app is certain where it goes. The others wait until you press Send.` : 'Nothing is sent until you press Send.' }))),
     part('Your apps', apps.map(appRow)),
     part('Help', pen.scans > 0 && el('button', { type: 'button', className: 'item', 'data-k': 'save', onclick: saveRecording }, el('span', { className: 'grow name', textContent: 'Save a pen recording' }), icon('go')),
       el('a', { className: 'item', href: 'https://github.com/Perlsowisdom/analog-to-digital-highlighter/blob/main/PRIVACY.md', target: '_blank', rel: 'noopener' }, el('span', { className: 'grow name', textContent: 'Privacy' }), icon('go')),
@@ -647,7 +656,11 @@ const sheets = {
 
   note(box, { hit }) {
     const h = hitOf(hit), text = el('textarea', { value: h.note, 'data-first': '', ariaLabel: 'Note' });
-    box.append(sheetHead('Note'), text, button('Save note', () => { const now = hitOf(hit); if (now) now.note = text.value.trim(); back(); }, 'main'));
+    box.append(sheetHead('Note'), text, button(h.sent ? 'Save and send note' : 'Save note', () => {
+      const now = hitOf(hit);
+      if (now) { now.note = text.value.trim(); now.noteFailed = false; sendNotes(work); }
+      back();
+    }, 'main'));
   },
 
   type(box, { hit }) {
@@ -769,34 +782,102 @@ async function connectBookFusion(box, says, done) {
   }
 }
 
-async function sendAll(w) {
-  if (w.sending?.busy) return openSheet('sent', {}, true);
-  const hits = w.hits.filter(sendable), items = hits.map(h => ({ quote: place(h).quote, near: place(h).near, note: h.note }));
-  const rows = apps.filter(app => going(w, app)).map(app => ({ app, busy: true, says: 'Waiting…' })), result = hits.map(() => []);
+// ---- sending by itself: only what is certain, and only once the scanning pauses, because the next line can still belong to the last highlight ----
+
+const PAUSE = 15;       // seconds
+let automatic = store.get('sending') !== 'manual';
+const byItself = h => automatic && sendable(h) && h.certain && !h.failed;
+function setAutomatic(on) {
+  automatic = on; store.set('sending', on ? 'automatic' : 'manual');
+  for (const w of works.values()) { w.held = ''; sendSoon(w); }
+  showSettings(); if (work) showBook();
+}
+function sendSoon(w, seconds = PAUSE) {
+  clearTimeout(w.timer);
+  if (w.hits.some(byItself)) w.timer = setTimeout(() => sendCertain(w), seconds * 1000);
+}
+async function sendCertain(w) {
+  const wait = () => w.busy || w.more || w.sending?.busy || w === work && (at.sheet || pen.reading);
+  if (wait()) return sendSoon(w, 3);
+  let held = '', some = false;
+  try {
+    await checkApps();
+    for (const app of apps) {
+      // An app that this book goes to has to be there, or its highlights would be marked as sent without it.
+      if (ready[app].ready) { await target(w, app); some = true; }
+      else if (w.book.from === app || w.to[app]?.on && w.to[app].id != null) { held = ready[app].why || `${names[app]} isn't connected.`; some = true; break; }
+    }
+    if (!held && some && !apps.some(app => going(w, app))) held = 'Choose where to send the highlights of this book.';
+  } catch (e) { held = e.message; }
+  if (wait()) return sendSoon(w, 3);
+  w.held = held && `Not sent. ${held}`;
+  const hits = w.hits.filter(byItself);
+  if (!held && some && hits.length) return sendAll(w, hits);
+  if (w === work) showBook();
+}
+
+// ---- notes written after their highlight was sent ----
+
+const order = (w, to, items) => ({ to: to.app, id: to.id, from: w.book.from, from_id: w.book.id, title: w.book.title, author: w.book.author, items });
+const noteWaits = h => h.sent && !h.gone && !h.noteFailed && !!place(h) && h.note !== (h.told || '');
+async function sendNotes(w) {
+  if (w.noting || w.sending?.busy) return;       // both look for notes again at their end
+  w.noting = true;
+  for (let h; h = w.hits.find(noteWaits);) {
+    const { note, told } = h, id = h.ids[0], bad = [];
+    for (const to of h.went || []) {
+      try {
+        const [x] = await ask('send', order(w, to, [{ quote: place(h).quote, near: place(h).near, note, was: told || '' }]));
+        if (x?.result === 'failed' || x?.result === 'lost') bad.push(names[to.app]);
+      } catch (e) { bad.push(names[to.app]); w.noteWhy = e.message; }
+    }
+    const now = w.hits.find(x => x.ids.includes(id)) || h;       // a search may have drawn it up again
+    if (bad.length) now.noteFailed = true; else now.told = note;
+    if (w !== work) continue;
+    showBook();
+    if (bad.length) toast(`The note didn't reach ${bad.join(' and ')}.${w.noteWhy ? ' ' + w.noteWhy : ''}`, 'Close', () => {});
+    else toast('Note sent.', 'Close', () => {});
+    w.noteWhy = '';
+  }
+  w.noting = false;
+}
+
+// hits: what the app sends by itself. Without them, it is all that is ready, because someone pressed Send.
+async function sendAll(w, hits) {
+  const quiet = !!hits;
+  if (w.sending?.busy) return quiet || openSheet('sent', {}, true);
+  hits ||= w.hits.filter(sendable);
+  const items = hits.map(h => ({ quote: place(h).quote, near: place(h).near, note: h.note, was: h.note ? '' : undefined }));
+  const rows = apps.filter(app => going(w, app)).map(app => ({ app, id: w.to[app].id, busy: true, says: 'Waiting…' })), result = hits.map(() => []);
   w.sending = { rows, busy: true };
+  w.held = '';
+  w.lines.push(line(''));       // what is scanned next is a new highlight
   remember(w);
-  openSheet('sent', {}, true);
+  if (!quiet) openSheet('sent', {}, true);
   for (const r of rows) {
     r.says = r.app === 'zotero' && !phone ? 'Sending. If Zotero asks for permission, choose “Always Allow”.' : 'Sending…';
     if (w === work) redraw('sent');
     try {
-      const got = await ask('send', { to: r.app, id: w.to[r.app].id, from: w.book.from, from_id: w.book.id, title: w.book.title, author: w.book.author, items });
+      const got = await ask('send', order(w, r, items));
       got.forEach((x, i) => result[i]?.push(x.result));
       const of = kind => got.filter(x => x.result === kind), n = kind => of(kind).length;
       r.lost = of('lost').map(x => x.quote); r.failed = of('failed').map(x => x.quote);
-      r.says = [n('sent') && `${n('sent')} added`, n('already') && `${n('already')} already there`, n('lost') && `${n('lost')} not in that copy of the book`, n('failed') && `${n('failed')} refused`].filter(Boolean).join(', ') + '.';
+      r.says = [n('sent') && `${n('sent')} added`, n('already') + n('noted') && `${n('already') + n('noted')} already there`, n('lost') && `${n('lost')} not in that copy of the book`, n('failed') && `${n('failed')} refused`].filter(Boolean).join(', ') + '.';
     } catch (e) { r.error = true; r.says = e.message; for (const x of result) x.push('failed'); }
     r.busy = false;
     if (w === work) redraw('sent');
   }
   // Sent is what reached an app and that no app has to be asked for again.
-  const done = new Set(hits.filter((h, i) => !result[i].includes('failed') && result[i].some(x => x !== 'lost')).flatMap(h => h.lines.map(l => l + '/' + place(h).start)));
-  for (const h of w.hits) if (place(h) && h.lines.some(l => done.has(l + '/' + place(h).start))) h.sent = true;
-  w.lines.push(line(''));       // what is scanned next is a new highlight
+  const went = rows.filter(r => !r.error).map(({ app, id }) => ({ app, id }));
+  const notes = new Map(), spots = h => place(h) ? h.lines.map(l => l + '/' + place(h).start) : [];
+  const done = new Set(hits.filter((h, i) => !result[i].includes('failed') && result[i].some(x => x !== 'lost')).flatMap(spots)), tried = new Set(hits.flatMap(spots));
+  hits.forEach((h, i) => { for (const s of spots(h)) notes.set(s, { told: items[i].note, went: went.filter((_, n) => result[i][n] !== 'lost') }); });
+  for (const h of w.hits) if (spots(h).some(s => tried.has(s))) { h.sent = spots(h).some(s => done.has(s)); h.failed = !h.sent; Object.assign(h, notes.get(spots(h).find(s => tried.has(s)))); }
   w.sending.busy = false;
+  sendNotes(w);                 // one may have been written meanwhile
   if (w === work) {
     redraw('sent'); showBook();
-    if (at.sheet !== 'sent') toast(rows.some(r => r.error || r.failed.length) ? "Some highlights weren't sent." : 'Highlights sent.', 'Details', () => openSheet('sent'));
+    if (at.sheet !== 'sent') toast(rows.some(r => r.error || r.failed.length) ? "Some highlights weren't sent." : `${many(hits.length, 'highlight')} sent to ${new Intl.ListFormat('en').format(rows.map(r => names[r.app]))}.`, 'Details', () => openSheet('sent'));
   }
 }
 

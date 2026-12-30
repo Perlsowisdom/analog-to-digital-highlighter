@@ -57,9 +57,11 @@ pub struct Item {
     /// How far into the book, from 0 to 1.
     pub near: f64,
     pub note: String,
+    /// For a highlight that may be there already: its note as last sent, to be replaced by this one.
+    pub was: Option<String>,
 }
 
-/// What became of each highlight: sent, already, lost or failed.
+/// What became of each highlight: sent, noted (it was there and got its note), already, lost or failed.
 pub type Rows = Vec<(&'static str, String)>;
 
 fn digest(data: &[u8]) -> String {
@@ -100,6 +102,11 @@ impl Sent {
 
     pub fn has(&self, key: &str) -> bool {
         crate::lock(&self.log).contains_key(key)
+    }
+
+    /// What the app calls the highlight, or null if it wasn't said.
+    pub fn id(&self, key: &str) -> Value {
+        crate::lock(&self.log).get(key).map_or(Value::Null, |kept| kept["id"].clone())
     }
 
     pub fn add(&self, key: &str, remote: Value, quote: &str) {
@@ -282,6 +289,7 @@ impl App {
                 quote: string(&i["quote"]),
                 near: i["near"].as_f64().unwrap_or(0.0),
                 note: i["note"].as_str().unwrap_or("").trim().into(),
+                was: i["was"].as_str().map(|w| w.trim().into()),
             })
             .filter(|i| !i.quote.trim().is_empty())
             .collect();

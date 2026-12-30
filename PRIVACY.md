@@ -8,7 +8,7 @@ This is the privacy policy of Analog to Digital Highlighter for Windows and Andr
 
 **What the app sends, and where:** only what you ask for, over encrypted connections, to the services you connect:
 
-- [Zotero](https://www.zotero.org/support/privacy), [Readwise](https://readwise.io/privacy) and [BookFusion](https://www.bookfusion.com): the highlights and notes you send, and requests for your list of books and the book you open.
+- [Zotero](https://www.zotero.org/support/privacy), [Readwise](https://readwise.io/privacy) and [BookFusion](https://www.bookfusion.com): the highlights and notes you send or let the app send automatically, and requests for your list of books and the book you open.
 - GitHub: when the app opens, a request for the number of the newest version. It says nothing about you beyond what every internet request shows, such as your IP address. A copy from the Play Store doesn't do this.
 
 What these services do with your data is up to their own privacy policies.
