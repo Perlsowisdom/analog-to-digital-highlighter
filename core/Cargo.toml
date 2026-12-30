@@ -1,0 +1,29 @@
+[package]
+name = "highlighter"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+encoding_rs = "0.8"
+getrandom = "0.4"
+libloading = "0.9"
+memchr = "2"
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-22"] }
+roxmltree = "0.21"
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.11"
+unicode-normalization = "0.1"
+unicode-properties = { version = "0.1", default-features = false, features = ["general-category"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+# Windows brings its own encryption and list of trusted sites.
+[target.'cfg(windows)'.dependencies]
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Registry"] }
+
+[target.'cfg(not(windows))'.dependencies]
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+webpki-roots = "1"
