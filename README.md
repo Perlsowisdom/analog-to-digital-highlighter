@@ -11,7 +11,7 @@ Download the newest version from the [releases page](https://github.com/Perlsowi
 ## Use
 
 1. Open the app and choose the book: from Zotero, from BookFusion, or a file (EPUB or PDF).
-2. Turn the pen on, close Scanmarker's own app everywhere, and press **Connect pen**. The pen talks to one device at a time. After the first time, the app connects by itself when it opens.
+2. Turn the pen on, close Scanmarker's own app everywhere, and press **Connect pen**. The pen talks to one device at a time. After the first time, the app connects by itself when it opens. Once the pen reports its battery, the level shows next to "Pen connected" and under **Settings**.
 3. Under **Settings**, choose the hand you scan with. Left goes from right to left, right goes from left to right.
 4. Scan line by line. Each highlight shows up as a card, and lines that follow each other in the book become one highlight.
 5. A card marked **In 3 places**, **Rough match** or **Not found** needs a look from you. The rest is ready.
