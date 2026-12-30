@@ -115,7 +115,27 @@ async def main():
         print("SCREEN " + base64.b64encode(small.getvalue()).decode())
     errors = adb("logcat", "-d", "highlighter:V", "AndroidRuntime:E", "DEBUG:V", "libc:F", "*:S")
     assert not re.search("Crash|FATAL|Fatal signal| E highlighter", errors), errors
-    print("ok")
+    print("page: ok")
 
 
-asyncio.run(main())
+def starts(times: int = 12):
+    """Opens the app from nothing, over and over: everything loads at once then."""
+    for n in range(times):
+        adb("shell", "am", "force-stop", NAME)
+        adb("shell", "am", "start", "-W", "-n", f"{NAME}/{CODE}.MainActivity")
+        first = adb("shell", "pidof", NAME).split()
+        time.sleep(4)
+        assert first and adb("shell", "pidof", NAME).split()[:1] == first[:1], f"The app stopped by itself at start {n + 1}."
+    print("started", times, "times")
+
+
+try:
+    asyncio.run(main())
+    starts()
+    crashes = adb("logcat", "-d", "-b", "crash")
+    assert NAME not in crashes, "Something crashed."
+except BaseException:
+    print("CRASHES", adb("logcat", "-d", "-b", "crash"))
+    print("LAST", "\n".join(l for l in adb("logcat", "-d", "-t", "1500").splitlines()
+                            if re.search("highlighter|analogtodigital|chromium|cr_|WebView|lowmemory|libc |DEBUG|Zygote|ActivityManager", l)))
+    raise
