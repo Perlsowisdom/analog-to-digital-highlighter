@@ -6,12 +6,18 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish this version, for everyone to download
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  # A version is released by its tag: v1.2.3, the same as VERSION in core/app.py.
+  # A version is released from Actions > Build and test > Run workflow > Publish, or by pushing its
+  # tag: v1.2.3, the same as VERSION in core/app.py.
   windows:
     runs-on: windows-latest
     timeout-minutes: 25
@@ -72,6 +78,7 @@ jobs:
       - name: Build and sign the release
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ github.ref_type == 'tag' || inputs.publish }}
           KEYSTORE: ${{ secrets.ADH_KEYSTORE_BASE64 }}
           ADH_KEYSTORE_PASSWORD: ${{ secrets.ADH_KEYSTORE_PASSWORD }}
           # The certificate registered in the Android Developer Console
@@ -80,7 +87,7 @@ jobs:
           if [ -n "$KEYSTORE" ]; then
             echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/adh.keystore"
             export ADH_KEYSTORE="$RUNNER_TEMP/adh.keystore"
-          elif [ "$GITHUB_REF_TYPE" = tag ] && ! gh release view "$GITHUB_REF_NAME"; then
+          elif [ "$PUBLISH" = true ] && ! gh release view "$GITHUB_REF_NAME"; then
             echo "::error::Add ADH_KEYSTORE_BASE64 and ADH_KEYSTORE_PASSWORD to the repository's secrets."
             exit 1
           fi
@@ -116,14 +123,14 @@ jobs:
             Analog-to-Digital-Highlighter-*.apk
             phone.png
       - uses: actions/upload-artifact@v5
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || (inputs.publish && github.ref == 'refs/heads/main')
         with:
           name: play
           path: Analog-to-Digital-Highlighter-*.aab
 
   # Runs once the repository's variables say how to sign in to Google.
   play:
-    if: github.ref_type == 'tag' && vars.PLAY_SERVICE_ACCOUNT != ''
+    if: (github.ref_type == 'tag' || inputs.publish) && vars.PLAY_SERVICE_ACCOUNT != ''
     needs: [release]
     runs-on: ubuntu-latest
     permissions:
@@ -147,7 +154,7 @@ jobs:
           status: ${{ vars.PLAY_STATUS || 'completed' }}
 
   release:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || (inputs.publish && github.ref == 'refs/heads/main')
     needs: [windows, android]
     runs-on: ubuntu-latest
     permissions:
@@ -163,9 +170,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Published by hand
-          if gh release view "$GITHUB_REF_NAME"; then exit 0; fi
-          grep -qx "VERSION = \"${GITHUB_REF_NAME#v}\"" core/app.py
+          version=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' core/app.py)
+          tag="v$version"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            # Published by hand
+            if gh release view "$tag"; then exit 0; fi
+            test "$tag" = "$GITHUB_REF_NAME"
+          elif gh release view "$tag"; then
+            echo "::error::$tag is already published. Change VERSION in core/app.py first."
+            exit 1
+          fi
           files=$(find built -name '*-Setup.exe' -o -name '*.apk')
           test "$(echo "$files" | wc -l)" = 2
-          gh release create "$GITHUB_REF_NAME" $files --verify-tag --generate-notes --title "Analog to Digital Highlighter ${GITHUB_REF_NAME#v}"
+          notes=(--generate-notes)
+          if [ -f "releases/$version.md" ]; then notes=(--notes-file "releases/$version.md"); fi
+          gh release create "$tag" $files --target "$GITHUB_SHA" "${notes[@]}" --title "Analog to Digital Highlighter $tag"
