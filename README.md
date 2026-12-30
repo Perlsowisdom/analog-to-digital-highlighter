@@ -52,4 +52,4 @@ To release a version, change `VERSION` in `core/app.py` and push a tag with the 
 
 Run the tests with `pip install -r requirements-desktop.txt` and `python -m unittest discover tests`.
 
-This project isn't connected with Scanmarker, Zotero, Readwise or BookFusion. See [THIRD-PARTY.md](THIRD-PARTY.md) for the software it includes.
+This project isn't connected with Scanmarker, Zotero, Readwise or BookFusion. See the [privacy policy](PRIVACY.md), and [THIRD-PARTY.md](THIRD-PARTY.md) for the software it includes.

@@ -84,12 +84,13 @@ jobs:
             exit 1
           fi
           cd android
-          gradle --quiet :app:assembleRelease
+          gradle --quiet :app:assembleRelease :app:bundleRelease
           rm -f "$RUNNER_TEMP/adh.keystore"
           if [ -n "$KEYSTORE" ]; then
             version=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ../core/app.py)
             apk="../Analog-to-Digital-Highlighter-$version.apk"
             mv app/build/outputs/apk/release/app-release.apk "$apk"
+            mv app/build/outputs/bundle/release/app-release.aab "${apk%.apk}.aab"
             "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$apk" | grep -q "$CERTIFICATE"
           fi
       - name: Allow the emulator to use the processor
@@ -113,6 +114,36 @@ jobs:
           path: |
             Analog-to-Digital-Highlighter-*.apk
             phone.png
+      - uses: actions/upload-artifact@v5
+        if: github.ref_type == 'tag'
+        with:
+          name: play
+          path: Analog-to-Digital-Highlighter-*.aab
+
+  # Runs once the repository's variables say how to sign in to Google.
+  play:
+    if: github.ref_type == 'tag' && vars.PLAY_SERVICE_ACCOUNT != ''
+    needs: [release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: play
+      - id: google
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.PLAY_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+      - uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJson: ${{ steps.google.outputs.credentials_file_path }}
+          packageName: io.github.perlsowisdom.highlighter
+          releaseFiles: '*.aab'
+          track: ${{ vars.PLAY_TRACK || 'internal' }}
+          status: ${{ vars.PLAY_STATUS || 'completed' }}
 
   release:
     if: github.ref_type == 'tag'
@@ -125,6 +156,7 @@ jobs:
       - uses: actions/download-artifact@v6
         with:
           path: built
+          pattern: '{windows,android}'
           merge-multiple: true
       - name: Publish
         env:

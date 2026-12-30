@@ -36,6 +36,7 @@ class Phone(app.Device):
         self.folder = Path(str(context.getFilesDir().getAbsolutePath())) / "highlighter"
         self.folder.mkdir(exist_ok=True)
         self.secrets = Secrets(context)
+        self.store = context.getPackageManager().getInstallerPackageName(context.getPackageName()) == "com.android.vending"
 
     def link(self, link_pen):
         global the_pen

@@ -42,6 +42,7 @@ class Device:
     """What the app needs from the computer or phone it runs on."""
     kind = "computer"           # or phone
     folder: Path                # for the app's own files
+    store = False               # installed from a store, which brings its own updates
 
     def link(self, the_pen: pen.Pen):
         """The Bluetooth connection: start() and stop()."""
@@ -628,7 +629,7 @@ class App:
                 "bookfusion": {"ready": bool(self.device.secret("bookfusion"))}}
 
     def update(self, _):
-        return latest(self.device.kind)
+        return {} if self.device.store else latest(self.device.kind)
 
     def books(self, q):
         where = q["from"]
