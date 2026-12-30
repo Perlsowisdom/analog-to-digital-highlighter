@@ -114,6 +114,7 @@ label.field { display:grid; gap:4px; font-weight:600 }
 #send-bar .icon { width:var(--big); height:var(--big) }
 
 /* Highlights */
+#typed { padding:8px 16px 0 } #typed textarea { min-height:var(--big); height:var(--big); resize:none }
 #hits { display:grid; gap:12px; margin-top:12px }
 .hit { background:var(--panel); border-radius:16px; padding:4px 16px 12px }
 .hit .head { min-height:var(--tap) }
@@ -135,7 +136,8 @@ dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outli
 .choice { display:flex; gap:12px; padding:12px 16px; border-radius:16px; background:var(--panel); cursor:pointer }
 .choice:has(:checked) { background:var(--soft) }
 .choice:has(:checked) .soft,.choice:has(:checked) .words { color:var(--fg) }
-.choice input { width:20px; height:20px; margin:2px 0 0; flex:none; accent-color:var(--accent) }
+.item.pen { cursor:pointer } .item.pen + .item.pen { border-top:1px solid var(--line) }
+.choice input,.item.pen input { width:20px; height:20px; margin:2px 0 0; flex:none; accent-color:var(--accent) }
 .round { width:32px; height:32px; border-radius:50%; display:grid; place-items:center; flex:none; background:var(--well) }
 .round svg { width:18px; height:18px }
 .round.good { background:var(--ok-bg) } .round.warn { background:var(--warn-bg); color:var(--warn) }
@@ -161,6 +163,7 @@ dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outli
   #settings .bar { padding:20px 24px 8px }
   #hits,#settings .scroll > * { max-width:46rem; width:100% }
   .note-bar { margin:0 32px; border-radius:12px }
+  #typed { padding:0 32px } #typed textarea { max-width:46rem }
   #send-bar { padding:12px 32px 16px }
   #send-bar .main { flex:none; min-width:240px }
   dialog { margin:auto; width:480px; padding:24px; border-radius:24px }
@@ -196,6 +199,7 @@ dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outli
     <button class="icon gear" data-go="settings" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
   </div>
   <div class="note-bar" id="trouble" role="alert" hidden></div>
+  <div id="typed" hidden><textarea id="line" rows="1" placeholder="Your pen's text comes in here" aria-label="Text from your pen" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></div>
   <div class="empty" id="empty"></div>
   <div class="scroll" id="list" hidden><p id="count" class="small soft" role="status"></p><div id="hits"></div></div>
   <div id="send-bar" hidden><button class="button main" id="send"></button><button class="icon well" id="type" aria-label="Type a line"><svg><use href="#i-keys"/></svg></button></div>
@@ -206,6 +210,7 @@ dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outli
   <div class="scroll" id="options"></div>
 </section>
 
+<input type="file" id="scans" accept=".txt,text/plain" hidden>
 <dialog id="sheet"></dialog>
 <div id="toast" role="status" hidden></div>
 
@@ -501,6 +506,8 @@ function showEmpty() {
   const type = button('Type a line instead', () => openSheet('type'), 'plain');
   if (work.busy) return say('search', 'Looking…', 'Finding your words in the book.');
   if (work.why) return say('warn', "The search didn't work", work.why, button('Try again', () => { look(); showBook(); }, 'main'));
+  if (penKind === 'types') return say('pen', 'Scan a line', phone ? 'Keep this app open. What your pen types shows up here as a highlight.' : 'Keep this window in front. What your pen types shows up here as a highlight.', null, type);
+  if (penKind === 'files') return say('file', 'Add your scans', phone ? "Copy the pen's text file to this phone, then open it here." : "Connect the pen with its cable, then open the text file it saved.", button('Open a text file', () => $('scans').click(), 'main'), type);
   if (pen.state === 'connected') return say('pen', pen.reading ? 'Reading…' : 'Scan a line', 'It shows up here as a highlight.', null, type);
   if (pen.state === 'looking') return say('pen', 'Looking for your pen…', pen.why || "Turn it on, and close Scanmarker's own app.", button('Stop looking', () => penSet(false), 'large'), type);
   say('pen', 'Turn on your pen', pen.why || "Close Scanmarker's own app first. The pen talks to one app at a time.", button('Connect pen', () => penSet(true), 'main'), type);
@@ -546,6 +553,12 @@ $('type').onclick = () => openSheet('type');
 
 // ---- the pen ----
 
+// air: the app connects to it. types: it types its text like a keyboard. files: it saves text files.
+const penKinds = { air: ['Scanmarker Air', 'The app connects to it over Bluetooth.'],
+  types: ['A pen that types', 'It types what you scan, like a keyboard. Many C-Pens do.'],
+  files: ['A pen that saves text files', 'C-Pen Reader, Scanmarker Pro and Pal, IRISPen Reader 8 and others.'] };
+let penKind = store.get('penKind');
+if (!Object.hasOwn(penKinds, penKind)) penKind = 'air';
 let pen = { state: 'off', battery: null, why: '', scans: 0, hand: 'left', reading: false }, penSeen = null, penNews = -1, penTimer, penTrouble = '';
 async function penLook() {
   clearTimeout(penTimer);
@@ -564,19 +577,20 @@ async function penLook() {
     penTimer = setTimeout(penLook, 0);         // the answer comes as soon as there is news
   } catch (e) { penTrouble = e.message; showPen(); penTimer = setTimeout(penLook, 3000); }
 }
-const penLow = () => pen.state === 'connected' && !!pen.battery && pen.battery.level <= 15 && !pen.battery.charging;
+const penLow = () => penKind === 'air' && pen.state === 'connected' && !!pen.battery && pen.battery.level <= 15 && !pen.battery.charging;
 const penCharge = () => !pen.battery ? 'Pen connected' : penLow() ? `Pen battery low, ${pen.battery.level}%` : `Pen connected · ${pen.battery.level}% battery` + (pen.battery.charging ? ', charging' : '');
-const penWords = () => pen.state === 'connected' ? pen.reading ? 'Reading…' : penCharge() : pen.state === 'looking' ? 'Looking for your pen…' : 'Pen not connected';
+const penWords = () => penKind === 'types' ? 'Ready for your pen' : pen.state === 'connected' ? pen.reading ? 'Reading…' : penCharge() : pen.state === 'looking' ? 'Looking for your pen…' : 'Pen not connected';
 function showPen() {
-  const on = pen.state === 'connected', says = $('penSays'), text = penWords();
-  says.hidden = !work;
+  $('typed').hidden = !work || penKind !== 'types';
+  const air = penKind === 'air', on = air && pen.state === 'connected', says = $('penSays'), text = penWords();
+  says.hidden = !work || penKind === 'files';
   if (says.textContent !== text) { says.className = 'small line ' + (penLow() ? 'error' : on ? 'good' : 'soft'); says.replaceChildren(...[on && icon(penLow() ? 'warn' : 'check'), text].filter(Boolean)); }
   // With highlights on the screen there is no other place that says what is wrong with the pen.
-  const some = !!work && work.hits.some(h => !h.gone), why = penTrouble || work && some && (work.why || work.held) || (some && !on ? pen.why || (pen.state === 'off' ? 'The pen is off.' : '') : '');
+  const some = !!work && work.hits.some(h => !h.gone), why = penTrouble || work && some && (work.why || work.held) || (air && some && !on ? pen.why || (pen.state === 'off' ? 'The pen is off.' : '') : '');
   const box = $('trouble');
   box.hidden = !why;
   if (why && box.dataset.why !== pen.state + why) fill(box, icon('warn'), el('span', { className: 'grow', textContent: why }),
-    some && pen.state === 'off' && !penTrouble && button('Connect pen', () => penSet(true)),
+    air && some && pen.state === 'off' && !penTrouble && button('Connect pen', () => penSet(true)),
     some && !penTrouble && work.why && button('Try again', () => look()),
     some && !penTrouble && !work.why && work.held && button('Send…', () => openSheet('send')));
   box.dataset.why = why ? pen.state + why : '';
@@ -585,6 +599,64 @@ async function penSet(on) {
   penTrouble = '';
   try { await ask(on ? 'pen_start' : 'pen_stop'); localStorage.setItem('pen', on ? 'on' : ''); } catch (e) { penTrouble = e.message; showPen(); }
 }
+async function choosePen(kind) {
+  penKind = kind; store.set('penKind', kind);
+  if (kind !== 'air' && pen.state !== 'off') await penSet(false);
+  showSettings(); showBook();
+}
+
+// A pen that types. Pens don't agree on how a scan ends, so a line also ends when nothing comes for a second.
+let typedAt = -Infinity, typedTimer;
+function takeTyped() {
+  clearTimeout(typedTimer);
+  const lines = $('line').value.split(/[\r\n]+/).filter(l => l.trim());
+  $('line').value = '';
+  if (lines.length) scanned(lines);
+}
+function typed() {
+  typedAt = performance.now();
+  clearTimeout(typedTimer);
+  if ($('line').value.includes('\n')) takeTyped(); else typedTimer = setTimeout(takeTyped, 1000);
+}
+$('line').oninput = typed;
+const takesText = e => e.matches?.('textarea,input:not([type=radio],[type=checkbox],[type=file])');
+// The pen's text gets in wherever the focus is, unless that is where a person writes.
+document.addEventListener('keydown', e => {
+  if (penKind !== 'types' || takesText(e.target) || e.isComposing || e.metaKey || (e.ctrlKey || e.altKey) && !e.getModifierState('AltGraph')) return;
+  // Space, Enter and Tab also work the buttons. They are the pen's only when they come right behind its letters.
+  const amid = performance.now() - typedAt < 300;
+  const key = e.key.length === 1 && (e.key !== ' ' || amid) ? e.key : amid && e.key === 'Enter' ? '\n' : amid && e.key === 'Tab' ? ' ' : '';
+  if (!key) return;
+  e.preventDefault();
+  $('line').value += key; typed();
+}, true);
+
+// A pen that saves text files. Each maker writes them in its own encoding.
+function decoded(bytes) {
+  const [a, b] = bytes, as = (kind, strict) => new TextDecoder(kind, { fatal: !!strict }).decode(bytes);
+  if (a === 0xff && b === 0xfe || a && b === 0) return as('utf-16le');
+  if (a === 0xfe && b === 0xff || a === 0 && b) return as('utf-16be');
+  try { return as('utf-8', true); } catch { return as('windows-1252'); }
+}
+$('scans').onchange = async () => {
+  const f = $('scans').files[0], w = work;
+  if (!f || !w) return;
+  const sorry = why => toast(why, 'Choose another', () => $('scans').click());
+  try {
+    if (f.size > 1e6) return sorry('That file is too long to be scans.');
+    const text = decoded(new Uint8Array(await f.arrayBuffer()));
+    if (text.includes('\0')) return sorry("That isn't a text file.");
+    // A pen adds to its file, so the same file comes again with more in it. Its earlier lines are here already.
+    const seen = w.filed ||= new Set(), lines = text.split(/\r\n|[\r\n\f]/).map(l => l.trim()).map(l => seen.has(l) ? '' : l);
+    const fresh = lines.filter(Boolean);
+    if (!fresh.length) return sorry(text.trim() ? 'Nothing new in that file.' : 'That file is empty.');
+    if ([...w.lines.map(l => l.text), ...fresh].join('\n').length > 190_000) return sorry('That is too much text at once. Split the file.');
+    for (const l of fresh) seen.add(l);
+    w.lines.push(...['', ...lines, ''].map(line)); look(w);
+    if (at.sheet === 'type') back();
+  } catch { sorry("That file didn't open."); }
+  finally { $('scans').value = ''; }
+};
 
 // ---- settings ----
 
@@ -607,8 +679,11 @@ function showSettings() {
   const ways = [[false, 'Manual'], [true, 'Automatic']].map(([value, name]) => el('label', {},
     el('input', { type: 'radio', className: 'pick', name: 'sending', checked: automatic === value, 'data-k': 'sending-' + name, onchange: () => setAutomatic(value) }), el('span', {}, icon('check'), name)));
   fill($('options'),
-    part('Pen', row('Scanmarker Air', button(on ? 'Disconnect' : 'Connect', () => penSet(!on), '', { 'data-k': 'pen' }), pen.why || penWords(), penLow() ? 'error' : 'soft'),
-      el('div', { className: 'block', role: 'radiogroup', ariaLabel: 'Hand you scan with' }, el('span', { className: 'name', textContent: 'Hand you scan with' }), el('div', { className: 'hands' }, hands))),
+    part('Pen', el('div', { role: 'radiogroup', ariaLabel: 'Pen' }, Object.entries(penKinds).map(([value, [name, about]]) => el('label', { className: 'item pen' },
+      el('input', { type: 'radio', name: 'penKind', value, checked: penKind === value, 'data-k': 'pen-' + value, onchange: () => choosePen(value) }),
+      el('span', { className: 'grow' }, el('span', { className: 'name', textContent: name }), el('span', { className: 'small soft', textContent: about }))))),
+      penKind === 'air' && row('Connection', button(on ? 'Disconnect' : 'Connect', () => penSet(!on), '', { 'data-k': 'pen' }), pen.why || penWords(), penLow() ? 'error' : 'soft'),
+      penKind === 'air' && el('div', { className: 'block', role: 'radiogroup', ariaLabel: 'Hand you scan with' }, el('span', { className: 'name', textContent: 'Hand you scan with' }), el('div', { className: 'hands' }, hands))),
     part('Sending', el('div', { className: 'block', role: 'radiogroup', ariaLabel: 'Sending' }, el('div', { className: 'hands' }, ways),
       el('p', { className: 'small soft', textContent: automatic ? `A highlight is sent ${PAUSE} seconds after your last scan if the app is certain where it goes. The others wait until you press Send.` : 'Nothing is sent until you press Send.' }))),
     part('Your apps', apps.map(appRow)),
@@ -673,7 +748,7 @@ const sheets = {
   type(box, { hit }) {
     const old = hitOf(hit), title = old ? 'Fix the words' : 'Type a line';
     const text = el('textarea', { value: old ? old.scan : '', 'data-first': '', ariaLabel: title }), says = el('p', { className: 'error', role: 'status' });
-    box.append(sheetHead(title), text, !old && el('p', { className: 'small soft', textContent: 'Leave an empty line between separate highlights.' }) || '', says,
+    box.append(sheetHead(title), !old && penKind !== 'air' ? button('Open a text file', () => $('scans').click(), 'large') : '', text, !old && el('p', { className: 'small soft', textContent: 'Leave an empty line between separate highlights.' }) || '', says,
       button(old ? 'Find these words' : 'Add', () => {
         const words = text.value.trim();
         if (!words) { says.textContent = 'Type some words from the book first.'; return; }
@@ -804,7 +879,7 @@ function sendSoon(w, seconds = PAUSE) {
   if (w.hits.some(byItself)) w.timer = setTimeout(() => sendCertain(w), seconds * 1000);
 }
 async function sendCertain(w) {
-  const wait = () => w.busy || w.more || w.sending?.busy || w === work && (at.sheet || pen.reading);
+  const wait = () => w.busy || w.more || w.sending?.busy || w === work && (at.sheet || pen.reading || $('line').value);
   if (wait()) return sendSoon(w, 3);
   let held = '', some = false;
   try {

@@ -90,6 +90,12 @@ async def main():
             found = await run("return document.querySelector('.hit mark').textContent")
             print(name, "found:", found)
             assert found == PASSAGE, found
+        # A pen that types is a keyboard to Android. Its text gets in without a tap on the page.
+        await run("await choosePen('types'); work.lines = []; work.hits = []; showBook()")
+        adb("shell", "input", "text", "So%sshe%swas%sconsidering%sin%sher%sown%smind")
+        await until("document.querySelector('.hit mark')?.textContent.includes('considering')")
+        print("typed:", await run("return document.querySelector('.hit mark').textContent"))
+        await run("await choosePen('air')")
         if "SHOW" in os.environ:
             await run("document.querySelector(" + repr(os.environ["SHOW"]) + ").scrollIntoView()")
         # Sign-ins go through the phone's key store, and the connection to the pen starts.
