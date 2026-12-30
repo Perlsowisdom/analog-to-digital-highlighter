@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -48,6 +49,14 @@ assert not status["readwise"]["ready"] and status["bookfusion"]["ready"], status
 ask("disconnect", b'{"from": "bookfusion"}')
 assert not keyring.get_password(NAME, "readwise") and not keyring.get_password(NAME, "bookfusion")
 print("sign-ins: ok")
+# An encrypted connection to the real Readwise, which refuses a made-up token
+try:
+    ask("connect_readwise", b'{"token": "made-up-for-a-test"}')
+    sys.exit("Readwise took a made-up token")
+except urllib.error.HTTPError as e:
+    why = json.loads(e.read())["error"]
+assert "didn't accept" in why, why
+print("encrypted connection: ok")
 for name in ("alice.epub", "alice.pdf"):
     book = ask("open_file", (DATA / name).read_bytes())
     while (pen := ask("pen_status"))["read"] < 3:

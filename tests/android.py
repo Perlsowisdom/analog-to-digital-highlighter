@@ -95,6 +95,9 @@ async def main():
         # Sign-ins go through the phone's key store, and the connection to the pen starts.
         why = await run("try { await ask('connect_zotero', { token: 'short' }) } catch (e) { return e.message }")
         assert "isn't a Zotero key" in why, why
+        # An encrypted connection to the real Zotero, which refuses a made-up key
+        why = await run("try { await ask('connect_zotero', { token: 'madeUpKeyForATest' }) } catch (e) { return e.message }")
+        assert "didn't accept that key" in why, why
         await run("await ask('pen_start')")
         print("pen:", await until("pen.why.length > 25 && pen.why", 40))
         # Android's Back goes back through the screens, and then leaves the app without closing it.
