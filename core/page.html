@@ -631,10 +631,12 @@ function twin(list, title) {
   }
   return top > .75 ? best : null;
 }
+// Highlights can't be placed in a PDF there.
+const takes = (app, b) => b.format !== 'PDF' || app !== 'bookfusion' && app !== 'calibre';
 // Which book in that app, by id: '' is the Readwise list, null is not chosen yet.
 async function target(w, app) {
-  const all = await load(app), to = w.to[app] ||= { on: true };
-  if (to.id === undefined || to.id && !all.some(b => b.id === to.id)) to.id = w.book.from === app ? w.book.id : twin(all, w.book.title)?.id ?? (app === 'readwise' ? '' : null);
+  const all = (await load(app)).filter(b => takes(app, b)), to = w.to[app] ||= { on: true };
+  if (to.id === undefined || to.id && !all.some(b => b.id === to.id)) to.id = w.book.from === app && takes(app, w.book) ? w.book.id : twin(all, w.book.title)?.id ?? (app === 'readwise' ? '' : null);
   return to.id ? all.find(b => b.id === to.id) : null;
 }
 const remember = w => store.set('to:' + w.key, w.to);
@@ -705,7 +707,7 @@ const sheets = {
     const draw = async again => {
       try {
         if (again || !lists[app]) out.replaceChildren(el('p', { className: 'soft', textContent: `Loading your ${names[app]} books…` }));
-        const all = await load(app, again), q = plain(find.value).split(' ').filter(Boolean);
+        const all = (await load(app, again)).filter(b => takes(app, b)), q = plain(find.value).split(' ').filter(Boolean);
         const some = all.filter(b => q.every(x => plain(b.title + ' ' + b.author).includes(x))), rows = some.slice(0, 100).map(b => option(b.id, b.title, about(b)));
         if (app === 'readwise' && !q.length) rows.unshift(option('', 'Highlights list', 'Not marked on a page'));
         out.replaceChildren(rows.length ? el('div', { className: 'group' }, rows) : el('p', { className: 'soft', textContent: 'No books match that search.' }),
