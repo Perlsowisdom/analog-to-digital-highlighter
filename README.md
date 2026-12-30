@@ -11,10 +11,11 @@ Download the newest version from the [releases page](https://github.com/Perlsowi
 ## Use
 
 1. Open the app and choose the book: from Zotero, from BookFusion, or a file (EPUB or PDF).
-2. Turn the pen on, close Scanmarker's own app everywhere, and press **Connect pen**. The pen talks to one device at a time.
-3. Choose which hand you scan with. Left goes from right to left, right goes from left to right.
-4. Scan line by line. Lines that follow each other in the book become one highlight.
-5. Check the matches and press **Send**.
+2. Turn the pen on, close Scanmarker's own app everywhere, and press **Connect pen**. The pen talks to one device at a time. After the first time, the app connects by itself when it opens.
+3. Under **Settings**, choose the hand you scan with. Left goes from right to left, right goes from left to right.
+4. Scan line by line. Each highlight shows up as a card, and lines that follow each other in the book become one highlight.
+5. A card marked **In 3 places**, **Rough match** or **Not found** needs a look from you. The rest is ready.
+6. Press **Send** and choose the apps. The app remembers your choice for each book.
 
 A highlight uses the ebook's own words, so misread letters don't end up in your notes. Sending twice doesn't add it twice.
 

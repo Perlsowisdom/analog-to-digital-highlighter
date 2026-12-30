@@ -26,7 +26,7 @@ import matcher
 import pen
 
 NAME = "Analog to Digital Highlighter"
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 HERE = Path(__file__).resolve().parent
 ZOTERO = "http://127.0.0.1:23119"
 ZOTERO_ONLINE = "https://api.zotero.org"
@@ -758,7 +758,8 @@ def make_server(device: Device, port: int) -> tuple[ThreadingHTTPServer, App, st
             key = urllib.parse.parse_qs(url.query).get("key", [""])[0]
             if not self.ours() or url.path != "/" or not secrets.compare_digest(key.encode(), token.encode()):
                 return self.reply(404, {"error": "Not found"})
-            page = (HERE / "page.html").read_text("utf-8").replace("{{TOKEN}}", token).replace("{{DEVICE}}", device.kind)
+            page = (HERE / "page.html").read_text("utf-8").replace("{{TOKEN}}", token).replace("{{DEVICE}}", device.kind)\
+                .replace("{{VERSION}}", VERSION)
             self.reply(200, page.encode(), "text/html; charset=utf-8")
 
         def do_POST(self):

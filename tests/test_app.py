@@ -104,6 +104,7 @@ class Books(unittest.TestCase):
     def test_epub_place(self):
         book, (hit,) = self.find("alice.epub", PASSAGE.replace("peeped", "peepcd").replace("sister", "si ster"))
         self.assertEqual((hit["status"], hit["places"][0]["quote"]), ("found", PASSAGE))
+        self.assertEqual(hit["lines"], [0])
         cfi = json.loads(book.zotero(book.locate(PASSAGE))["annotationPosition"])["value"]
         start = book.sections[0].raw.index("twice")
         self.assertEqual(cfi, f"epubcfi(/6/2!/4/2,/1:{start},/1:{start + len(PASSAGE)})")
@@ -116,6 +117,12 @@ class Books(unittest.TestCase):
         self.assertIn(len(place["rects"]), (2, 3))
         for left, bottom, right, top in place["rects"]:
             self.assertTrue(40 <= left < right <= 381 and 400 < bottom < top < 565, place)
+
+    def test_which_lines(self):
+        """The page removes a highlight by its lines, so each has to say which it came from."""
+        first, second = PASSAGE.split(" but ")
+        _, hits = self.find("alice.epub", f"\n{first}\nbut {second}\n\npurple bananas sing at midnight in the harbour")
+        self.assertEqual([(h["status"], h["lines"]) for h in hits], [("found", [1, 2]), ("missing", [4])])
 
     def test_not_in_book(self):
         self.assertEqual(self.find("alice.epub", "purple bananas sing at midnight in the harbour")[1][0]["status"], "missing")

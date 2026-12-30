@@ -254,6 +254,7 @@ class Piece:
     options: list[tuple[float, int, int]]
     pick: int = 0
     unsure: bool = False
+    lines: set[int] = field(default_factory=set)     # which lines of the text it came from
 
     @property
     def score(self) -> float:
@@ -272,7 +273,7 @@ def match_scans(book: Book, text: str) -> list[dict]:
     """Every scan in the text, joined where the pen went line by line."""
     pieces: list[Piece] = []
     group = 0
-    for line in text.replace("\r", "").split("\n"):
+    for number, line in enumerate(text.replace("\r", "").split("\n")):
         if not line.strip():
             group += 1
             continue
@@ -290,7 +291,7 @@ def match_scans(book: Book, text: str) -> list[dict]:
             options = [c for c in book.candidates(chunk) if c[0] >= POSSIBLE]
             if options:
                 options = [c for c in options if c[0] >= options[0][0] - 0.06][:20]
-            pieces.append(Piece(chunk, group, options))
+            pieces.append(Piece(chunk, group, options, lines={number}))
         pieces[-1].text += "\n"
 
     settle_repeats(book, pieces)
@@ -329,8 +330,9 @@ def join(book: Book, pieces: list[Piece]) -> list[dict]:
         for p in lost:
             if out and out[-1].get("missing") and out[-1]["last"] is p.group:
                 out[-1]["scan"] += " " + p.text
+                out[-1]["lines"] |= p.lines
             else:
-                out.append({"missing": True, "scan": p.text, "last": p.group})
+                out.append({"missing": True, "scan": p.text, "last": p.group, "lines": set(p.lines)})
         lost = []
 
     for p in pieces:
@@ -346,6 +348,7 @@ def join(book: Book, pieces: list[Piece]) -> list[dict]:
             same = book.section_of(p.start) == book.section_of(current["start"])
             if same and -(p.end - p.start) <= gap <= room and gap >= missed * 0.4 - 12:
                 current["scan"] += "".join(" " + l.text for l in lost) + " " + p.text
+                current["lines"] |= p.lines.union(*(l.lines for l in lost))
                 current["end"] = max(current["end"], p.end)
                 current["start"] = min(current["start"], p.start)
                 lost = []
@@ -355,7 +358,7 @@ def join(book: Book, pieces: list[Piece]) -> list[dict]:
         finish()
         give_up()
         current = {"group": p.group, "scan": p.text, "start": p.start, "end": p.end,
-                   "unsure": p.unsure, "options": p.options}
+                   "unsure": p.unsure, "options": p.options, "lines": set(p.lines)}
     finish()
     give_up()
     return [describe(book, part) for r in out for part in split(book, r)]
@@ -395,6 +398,10 @@ def spread(book: Book, before: dict, lost: list[Piece], after: Piece) -> None:
         return
     before["end"] += grow
     before["scan"] += " " + " ".join(words[:cut])
+    if cut:
+        before["lines"] |= lost[0].lines
+    if cut < len(words):
+        after.lines |= lost[0].lines
     score, start, end = after.options[after.pick]
     after.options[after.pick] = (score, start - back, end)
     after.text = " ".join(words[cut:] + [after.text])
@@ -414,9 +421,9 @@ def prefix(q: str, text: str) -> tuple[int, int]:
 
 
 def describe(book: Book, r: dict) -> dict:
-    scan = re.sub(r"\s+", " ", r["scan"]).strip()
+    scan, lines = re.sub(r"\s+", " ", r["scan"]).strip(), sorted(r["lines"])
     if r.get("missing"):
-        return {"status": "missing", "scan": scan, "places": []}
+        return {"status": "missing", "scan": scan, "lines": lines, "places": []}
     q = fold_text(scan)
     if r["unsure"]:
         spans = [book.span(a, b, s) for s, a, b in r["options"]]
@@ -434,7 +441,7 @@ def describe(book: Book, r: dict) -> dict:
         before, after = book.around(s)
         places.append({"section": s.section, "start": s.start, "end": s.end, "score": s.score,
                        "quote": book.quote(s), "before": before, "after": after, "label": book.label(s)})
-    return {"status": status, "scan": scan, "places": places}
+    return {"status": status, "scan": scan, "lines": lines, "places": places}
 
 
 # ---- EPUB ----

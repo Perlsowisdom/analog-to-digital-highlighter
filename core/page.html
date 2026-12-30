@@ -6,92 +6,259 @@
 <title>Analog to Digital Highlighter</title>
 <link rel="icon" href="/icon.png">
 <style>
-:root { --ink:#1d2430; --soft:#5d6675; --line:#d5dae2; --paper:#f5f7fa; --card:#fff; --mark:#ffe45c; --go:#1f5fbf; --bad:#a8321f; --good:#1c6b3f; color-scheme:light }
-@media (prefers-color-scheme:dark) { :root { --ink:#e6eaf1; --soft:#9ba6b6; --line:#374151; --paper:#141a23; --card:#1d2530; --mark:#7a6500; --go:#79a9f2; --bad:#f0907e; --good:#7fcf9f; color-scheme:dark } }
+/* Spacing in steps of 4px, sizes in rem. The scale comes from OpenGlossa's design rules, the colours are this app's own. */
+:root {
+  --bg:#fff; --panel:#f1f4f5; --fg:#172023; --muted:#546065; --line:#d6dddf; --accent:#0f6068; --on-accent:#fff;
+  --ok:#1f6b3b; --ok-bg:#dff1e5; --warn:#7d4a00; --warn-bg:#ffe9cc; --bad:#a12a2a; --mark:#ffe45c;
+  --well:#e3e9eb; --well-on:#fff; --soft:#d5ecee; --on-soft:#0b4d54; --track:#7b888d; --knob:#fff; --shade:rgb(10 18 20 / .5);
+  --xs:.75rem; --s:.8125rem; --m:.9375rem; --l:1.0625rem; --xl:1.5rem; --xxl:1.75rem;
+  --tap:44px; --big:48px;
+  --reading:Georgia,"Iowan Old Style","Palatino Linotype",serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark) { :root {
+  --bg:#111415; --panel:#1c2123; --fg:#edf1f2; --muted:#a6b1b5; --line:#333b3e; --accent:#7ad3d6; --on-accent:#08292c;
+  --ok:#9bd8ab; --ok-bg:#1e3626; --warn:#f5bd7a; --warn-bg:#40290f; --bad:#f2a3a3; --mark:#6e5a00;
+  --well:#2a3134; --well-on:#3d474b; --soft:#1d3d40; --on-soft:#a5e6e8; --track:#79868b; --knob:#111415; --shade:rgb(0 0 0 / .6);
+  color-scheme:dark;
+} }
+@media (prefers-contrast:more) { :root { --muted:var(--fg); --line:var(--track) } }
 * { box-sizing:border-box }
-body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 "Segoe UI",system-ui,sans-serif }
-main { max-width:860px; margin:0 auto; padding:28px 20px 80px }
-h1 { font-size:24px; margin:0 0 20px; display:flex; align-items:center; gap:12px; line-height:1.2 }
-h2 { font-size:18px; margin:0 0 10px }
-section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:18px 20px; margin-bottom:16px }
-label { display:block; font-weight:600; margin-bottom:4px }
-input,select,textarea,button { font:inherit; color:inherit }
-input[type=text],input[type=password],input[type=search],select,textarea { width:100%; background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:8px 10px }
-textarea { min-height:150px; resize:vertical }
-button { background:none; border:1px solid var(--line); border-radius:6px; padding:7px 14px; cursor:pointer }
-button.main { background:var(--go); border-color:var(--go); color:var(--card); font-weight:600 }
+[hidden] { display:none !important }
+html,body { height:100% }
+body { margin:0; background:var(--bg); color:var(--fg); font:var(--m)/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow-wrap:anywhere; -webkit-tap-highlight-color:transparent }
+h1,h2,h3,p { margin:0 }
+h1 { font-size:var(--xxl); line-height:1.2; font-weight:700 }
+h2 { font-size:var(--l); font-weight:600 }
+svg { flex:none; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+a { color:var(--accent) }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+.soft { color:var(--muted) } .small { font-size:var(--s) } .error { color:var(--bad) } .good { color:var(--ok) }
+.line { display:flex; align-items:center; gap:4px }
+.line svg { width:16px; height:16px }
+
+/* Controls */
+button,.button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; text-decoration:none }
+.button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:var(--tap); padding:4px 16px; border-radius:999px; background:var(--well); color:var(--fg); text-align:center }
+.button.main { background:var(--accent); color:var(--on-accent); font-weight:600; min-height:var(--big); padding:4px 20px }
+.button.large { min-height:var(--big); font-weight:600 }
+.button.plain { background:none; color:var(--muted); padding:4px 8px }
+.button.link { background:none; color:var(--accent); padding:4px 8px }
+.icon { width:var(--tap); height:var(--tap); padding:0; border-radius:999px; display:grid; place-items:center; flex:none }
+.icon.well { background:var(--well) }
+.icon svg { width:22px; height:22px }
+button:active,.button:active,.item:active { opacity:.65 }
 button:disabled { opacity:.5; cursor:default }
-:focus-visible { outline:2px solid var(--go); outline-offset:2px }
-.row { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
-.grow { flex:1; min-width:180px }
-.soft { color:var(--soft); font-size:14px }
-.error { color:var(--bad) } .ok { color:var(--good) }
-p { margin:6px 0 }
-.app { display:grid; grid-template-columns:120px 1fr; gap:6px 14px; padding:12px 0; border-top:1px solid var(--line) }
-.app:first-of-type { border-top:0 }
-.app > div { min-width:0 }
-.hit { border-top:1px solid var(--line); padding:12px 0; display:grid; grid-template-columns:24px 1fr; gap:10px }
-.hit input[type=checkbox] { width:18px; height:18px; margin-top:4px }
-.hit mark { background:var(--mark); color:inherit; padding:1px 0 }
-.hit .near { color:var(--soft) }
-.code { font:600 26px/1.3 Consolas,monospace; letter-spacing:2px }
-#taps { max-height:264px; overflow:auto; border:1px solid var(--line); border-radius:6px; background:var(--paper) }
-#taps button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:11px 10px }
-#taps button[aria-pressed=true] { background:var(--mark) }
-#update { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--go); border-radius:8px; padding:12px 16px; margin:0 0 16px }
-#update a { color:var(--go); font-weight:600 }
-.phone #pick { display:none }
-.phone main { padding:14px 12px 60px }
-.phone section { padding:14px }
-@media (max-width:560px) { .app { grid-template-columns:1fr } h1 { font-size:20px } }
+@media (hover:hover) { .icon:hover,.button.plain:hover,.button.link:hover { background:var(--well) } }
+input[type=text],input[type=password],textarea { width:100%; font:inherit; font-size:var(--l); color:inherit; background:var(--panel); border:1px solid var(--track); border-radius:12px; min-height:var(--big); padding:8px 16px }
+textarea { min-height:128px; resize:vertical; display:block }
+label.field { display:grid; gap:4px; font-weight:600 }
+.search { display:flex; align-items:center; gap:8px; min-height:var(--big); padding:0 16px; border-radius:999px; background:var(--panel); color:var(--muted) }
+.search:focus-within { outline:2px solid var(--accent) }
+.search input { flex:1; min-width:0; border:0; outline:0; background:none; font:inherit; font-size:var(--l); color:var(--fg) }
+.search input::placeholder { color:var(--muted); opacity:1 }
+.pick { position:absolute; opacity:0; width:1px; height:1px }
+.chips { display:flex; flex-wrap:wrap; gap:8px }
+.chips button { display:flex; align-items:center; gap:4px; min-height:var(--tap); padding:4px 16px; border-radius:999px; background:var(--well) }
+.chips svg,.hands svg { width:18px; height:18px; display:none }
+.chips [aria-pressed=true] { background:var(--soft); color:var(--on-soft); font-weight:600 }
+.chips [aria-pressed=true] svg,.hands :checked + span svg { display:block }
+.hands { display:flex; background:var(--well); border-radius:999px; padding:4px }
+.hands label { flex:1; position:relative }
+.hands span { display:flex; align-items:center; justify-content:center; gap:4px; min-height:var(--tap); border-radius:999px; padding:0 8px; cursor:pointer }
+.hands :checked + span { background:var(--well-on); font-weight:600 }
+.hands :focus-visible + span,.switch :focus-visible + span { outline:2px solid var(--accent); outline-offset:2px }
+.switch { position:relative; display:grid; place-items:center; min-width:52px; min-height:var(--tap); flex:none; cursor:pointer }
+.switch span { width:48px; height:28px; border-radius:999px; background:var(--track); padding:4px; display:flex }
+.switch span::after { content:""; width:20px; height:20px; border-radius:50%; background:var(--knob) }
+.switch :checked + span { background:var(--accent); justify-content:flex-end }
+
+/* Lists */
+.group { background:var(--panel); border-radius:16px; overflow:hidden }
+.item { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; padding:8px 16px; text-align:left; color:inherit; text-decoration:none }
+.group > * + * { border-top:1px solid var(--line) }
+.item > .grow { min-width:0 }
+.grow { flex:1; min-width:0 }
+.name { display:block; font-size:var(--l) }
+.item > svg { width:18px; height:18px; color:var(--muted) }
+.item[aria-current=true] { background:var(--soft) }
+.item[aria-current=true] .soft { color:var(--fg) }
+.item > .button { margin-right:-8px }
+.block { display:grid; gap:8px; padding:12px 16px 16px }
+.stack { display:flex; flex-direction:column; gap:8px }
+.stack:empty { display:none }
+.head { display:flex; align-items:center; gap:8px }
+
+/* The screens. On a phone one shows at a time. */
+.screen { height:100%; display:none; flex-direction:column; min-width:0; min-height:0 }
+[data-screen=books] #books,[data-screen=book] #book,[data-screen=settings] #settings { display:flex }
+.scroll { flex:1; min-height:0; overflow-y:auto; padding:8px 16px 16px }
+#books .top { padding:16px 16px 8px; display:grid; grid-template-columns:minmax(0,1fr); gap:16px }
+#books .scroll { display:flex; flex-direction:column; gap:24px }
+#books .foot { padding:12px 16px 16px; display:grid; gap:8px }
+.bar { display:flex; align-items:center; gap:4px; padding:8px; border-bottom:1px solid var(--line) }
+#book h1 { font-size:var(--l); font-weight:600; line-height:1.3 }
+#settings h1 { flex:1 }
+#settings .bar { border:0 }
+#settings .scroll { display:flex; flex-direction:column; gap:24px }
+.note-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 16px; background:var(--warn-bg); color:var(--warn) }
+.note-bar .button { color:var(--fg) }
+.empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:12px; padding:24px; overflow-y:auto }
+.empty .sign { width:72px; height:72px; border-radius:50%; background:var(--soft); color:var(--on-soft); display:grid; place-items:center }
+.empty .sign svg { width:32px; height:32px }
+.empty h2 { font-size:var(--xl); font-weight:700 }
+.empty p { font-size:var(--l); max-width:20rem }
+.empty .main { min-width:200px; margin-top:8px }
+#send-bar { display:flex; gap:8px; padding:12px 16px 16px; border-top:1px solid var(--line) }
+#send-bar .main { flex:1 }
+#send-bar .icon { width:var(--big); height:var(--big) }
+
+/* Highlights */
+#hits { display:grid; gap:12px; margin-top:12px }
+.hit { background:var(--panel); border-radius:16px; padding:4px 16px 12px }
+.hit .head { min-height:var(--tap) }
+.hit .icon { margin-right:-12px }
+.words { font:var(--l)/1.5 var(--reading); color:var(--muted) }
+.words mark { background:var(--mark); color:var(--fg); border-radius:4px }
+.hit .acts { display:flex; flex-wrap:wrap; gap:8px; margin:4px -8px -8px }
+.hit .acts .button:not(.plain) { margin:4px 8px 8px }
+.hit .noted { display:block; width:100%; text-align:left; background:var(--bg); border-radius:12px; padding:8px 12px; margin-top:8px; min-height:var(--tap); white-space:pre-wrap }
+.badge { display:flex; align-items:center; gap:4px; font-size:var(--s); font-weight:600; color:var(--warn); background:var(--warn-bg); border-radius:8px; padding:4px 8px }
+.badge.sent { color:var(--ok); background:var(--ok-bg) }
+.badge svg { width:14px; height:14px }
+
+/* Sheets */
+dialog { border:0; padding:16px 16px 24px; margin:auto 0 0; width:100%; max-width:none; max-height:90%; border-radius:24px 24px 0 0; background:var(--bg); color:var(--fg); overflow-y:auto }
+dialog::backdrop { background:var(--shade) }
+dialog > div { display:flex; flex-direction:column; gap:16px }
+dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outline:0 }
+.choice { display:flex; gap:12px; padding:12px 16px; border-radius:16px; background:var(--panel); cursor:pointer }
+.choice:has(:checked) { background:var(--soft) }
+.choice:has(:checked) .soft,.choice:has(:checked) .words { color:var(--fg) }
+.choice input { width:20px; height:20px; margin:2px 0 0; flex:none; accent-color:var(--accent) }
+.round { width:32px; height:32px; border-radius:50%; display:grid; place-items:center; flex:none; background:var(--well) }
+.round svg { width:18px; height:18px }
+.round.good { background:var(--ok-bg) } .round.warn { background:var(--warn-bg); color:var(--warn) }
+.item.high { align-items:flex-start; padding:12px 16px }
+.code { font:600 var(--xxl)/1.3 ui-monospace,Consolas,monospace; letter-spacing:2px; text-align:center; user-select:all }
+#toast { position:fixed; left:16px; right:16px; bottom:88px; margin:auto; max-width:24rem; display:flex; align-items:center; gap:8px; background:var(--fg); color:var(--bg); border-radius:16px; padding:4px 8px 4px 16px; z-index:1 }
+#toast .button { background:none; color:inherit; font-weight:600; text-decoration:underline }
+@media (prefers-reduced-motion:no-preference) { dialog[open] { animation:rise .2s ease-out } @keyframes rise { from { transform:translateY(24px); opacity:.4 } } }
+
+/* A computer or tablet has room for the books beside the highlights. A phone held sideways doesn't. */
+@media (min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine) {
+  body { display:grid; grid-template-columns:clamp(260px,30%,360px) minmax(0,1fr) }
+  #books { display:flex; background:var(--panel) }
+  #books h1 { font-size:1.25rem }
+  #books .top { padding-top:24px }
+  #books .search { background:var(--bg) }
+  #books .group { background:none }
+  #book,[data-screen=books] #book { display:flex }
+  [data-screen=settings] #book,#book .back,#book .gear { display:none }
+  #book .bar { padding:24px 32px 12px; border:0 }
+  #book h1 { font-size:var(--xl); font-weight:700 }
+  #book .scroll,#settings .scroll { padding:8px 32px 24px }
+  #settings .bar { padding:20px 24px 8px }
+  #hits,#settings .scroll > * { max-width:46rem; width:100% }
+  .note-bar { margin:0 32px; border-radius:12px }
+  #send-bar { padding:12px 32px 16px }
+  #send-bar .main { flex:none; min-width:240px }
+  dialog { margin:auto; width:480px; padding:24px; border-radius:24px }
+}
+@media (min-width:701px) and (pointer:fine) { :root { --tap:40px; --big:40px } }
 </style>
 </head>
-<body>
-<main>
-<h1><img src="/icon.png" alt="" width="36" height="36">Analog to Digital Highlighter</h1>
-<p id="update" hidden></p>
+<body data-screen="books">
 
-<section>
-  <h2>Book</h2>
-  <div class="row">
-    <div class="grow"><label for="source">Open it from</label>
-      <select id="source"><option value="zotero">Zotero</option><option value="bookfusion">BookFusion</option><option value="file">A file</option></select></div>
-    <div class="grow" id="findBox" style="flex:2"><label for="find">Search by title or author</label><input type="search" id="find" autocomplete="off"></div>
-    <div class="grow" id="fileBox" style="flex:2" hidden><label for="file">EPUB or PDF</label><input type="file" id="file" accept=".epub,.pdf"></div>
+<section class="screen" id="books" aria-label="Books">
+  <div class="top">
+    <div class="head"><h1 class="grow">Books</h1><button class="icon" data-go="settings" aria-label="Settings"><svg><use href="#i-gear"/></svg></button></div>
+    <div id="update" class="group" hidden></div>
+    <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="find" placeholder="Search books" aria-label="Search books" autocomplete="off"></label>
+    <div class="chips" id="sources"></div>
+    <p id="waiting" class="badge" role="status" hidden></p>
   </div>
-  <div id="pickBox" style="margin-top:10px"><label for="pick" id="pickName">Book</label><select id="pick" size="6"></select><div id="taps" hidden></div></div>
-  <p id="bookSays" class="soft" role="status"></p>
+  <div class="scroll">
+    <div class="stack" id="last"></div>
+    <div class="stack" id="all"></div>
+  </div>
+  <div class="foot">
+    <p id="fileSays" class="error" role="status" hidden></p>
+    <button class="button large" id="openFile"><svg aria-hidden="true"><use href="#i-file"/></svg><span>Open a file</span></button>
+    <input type="file" id="file" accept=".epub,.pdf" hidden>
+  </div>
 </section>
 
-<section>
-  <h2>Pen</h2>
-  <p class="soft">Connects to the Scanmarker Air without its own app. Close that app first: the pen talks to one device at a time.</p>
-  <div class="row"><label for="hand" style="margin:0">I scan with my</label><select id="hand" style="width:auto"><option value="left">left hand, right to left</option><option value="right">right hand, left to right</option><option value="auto">either hand</option></select><button id="penGo">Connect pen</button><button id="penSave" hidden>Save pen recording</button><span id="penSays" class="soft" role="status"></span></div>
-</section>
-
-<section>
-  <h2><label for="scans" style="margin:0">Scans</label></h2>
-  <p class="soft">With the pen connected, just scan: lines appear here and the search starts by itself. You can also type or paste. Leave a blank line between separate highlights.</p>
-  <textarea id="scans" spellcheck="false"></textarea>
-  <div class="row" style="margin-top:10px"><button class="main" id="go">Find in book</button><span id="matchSays" class="soft" role="status"></span></div>
-  <div id="hits" style="margin-top:12px"></div>
-</section>
-
-<section>
-  <h2>Send highlights to</h2>
-  <div id="apps"></div>
-  <div class="row" style="margin-top:8px"><button class="main" id="send" disabled>Send highlights</button></div>
-  <div id="sent" role="status"></div>
-</section>
+<main class="screen" id="book">
+  <div class="bar">
+    <button class="icon back" data-back aria-label="Back to books"><svg><use href="#i-back"/></svg></button>
+    <div class="grow"><h1 id="title"></h1><p id="penSays" class="small line" role="status"></p></div>
+    <button class="icon gear" data-go="settings" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
+  </div>
+  <div class="note-bar" id="trouble" role="alert" hidden></div>
+  <div class="empty" id="empty"></div>
+  <div class="scroll" id="list" hidden><p id="count" class="small soft" role="status"></p><div id="hits"></div></div>
+  <div id="send-bar" hidden><button class="button main" id="send"></button><button class="icon well" id="type" aria-label="Type a line"><svg><use href="#i-keys"/></svg></button></div>
 </main>
+
+<section class="screen" id="settings" aria-label="Settings">
+  <div class="bar"><button class="icon" data-back aria-label="Back"><svg><use href="#i-back"/></svg></button><h1>Settings</h1></div>
+  <div class="scroll" id="options"></div>
+</section>
+
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" hidden></div>
+
+<svg hidden aria-hidden="true"><defs>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1.2-4.8L16.4 4a2 2 0 0 1 2.8 0l.8.8a2 2 0 0 1 0 2.8L8.8 18.8z"/><path d="M14 6.5l3.5 3.5"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.2v.3"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+  <symbol id="i-again" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-5l2 2"/><path d="M19 4v5h-5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h12"/></symbol>
+</defs></svg>
+
 <script>
-const phone = '{{DEVICE}}' === 'phone';
-document.documentElement.classList.toggle('phone', phone);
+const phone = '{{DEVICE}}' === 'phone', version = '{{VERSION}}';
 const $ = id => document.getElementById(id);
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const names = { zotero: 'Zotero', readwise: 'Readwise', bookfusion: 'BookFusion' };
-const lists = {}, ready = {}, choice = {}, on = { zotero: true, readwise: true, bookfusion: true };
-let book = null, hits = [];
+const names = { zotero: 'Zotero', readwise: 'Readwise', bookfusion: 'BookFusion' }, apps = Object.keys(names);
+const many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+// ---- building the page ----
+
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === false) continue;
+    if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v);
+  }
+  e.append(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false));
+  return e;
+}
+function icon(name) {
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use');
+  u.setAttribute('href', '#i-' + name); s.setAttribute('aria-hidden', 'true'); s.append(u);
+  return s;
+}
+// k: names the control, so that it keeps the focus when its part of the page is drawn again.
+const button = (text, onclick, kind = '', more = {}, sign) =>
+  el('button', { type: 'button', className: 'button ' + kind, onclick, 'data-k': text, ...more }, sign && icon(sign), text);
+function fill(where, ...kids) {
+  const k = where.contains(document.activeElement) && document.activeElement.getAttribute('data-k');
+  where.replaceChildren(...kids.flat(Infinity).filter(Boolean));
+  if (k) [...where.querySelectorAll('[data-k]')].find(e => e.getAttribute('data-k') === k)?.focus();
+}
+const store = {
+  get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* full or off: only not remembered */ } },
+};
 
 async function ask(action, body) {
   const raw = body instanceof Blob;
@@ -102,8 +269,353 @@ async function ask(action, body) {
   if (!r.ok) throw new Error(data.error);
   return data;
 }
-const say = (id, text, kind = 'soft') => { $(id).className = kind; $(id).textContent = text; };
+
+// ---- screens and sheets: each is a step in the window's history, so that Back retraces them ----
+
+const wide = matchMedia('(min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine)');
+let at = { screen: 'books', depth: 0 };
+function go(to, replace) {
+  const next = { screen: at.screen, ...to, depth: at.depth + (replace ? 0 : 1) };
+  history[replace ? 'replaceState' : 'pushState'](next, '');
+  show(next);
+}
+const back = () => { if (at.depth) history.back(); else show({ screen: 'books', depth: 0 }); };
+const openSheet = (sheet, args = {}, replace) => go({ sheet, args }, replace);
+function show(next) {
+  const same = at.sheet === next.sheet && JSON.stringify(at.args) === JSON.stringify(next.args);
+  if (next.sheet && (!sheets[next.sheet] || 'hit' in (next.args || {}) && !hitOf(next.args.hit) || !work && !['connect', 'connected'].includes(next.sheet))) next = { ...next, sheet: undefined };
+  at = next;
+  document.body.dataset.screen = at.screen;
+  if (at.screen === 'books') { showLast(); showBooks(); }
+  if (at.screen === 'settings') showSettings();
+  if (at.screen === 'book') showBook();
+  const box = $('sheet');
+  if (!at.sheet) { if (box.open) box.close(); box.replaceChildren(); return; }
+  if (same && box.open) return;
+  drawSheet();
+  if (!box.open) box.showModal();
+  box.scrollTop = 0;
+  (box.querySelector('[data-first]') || box.querySelector('h2')).focus();
+}
+addEventListener('popstate', e => show(e.state || { screen: 'books', depth: 0 }));
+$('sheet').addEventListener('cancel', e => { e.preventDefault(); back(); });
+$('sheet').addEventListener('click', e => {
+  const r = $('sheet').getBoundingClientRect();
+  if (e.target === $('sheet') && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) back();
+});
+for (const b of document.querySelectorAll('[data-back]')) b.onclick = back;
+for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { if (at.screen !== b.dataset.go) go({ screen: b.dataset.go }); };
+
+function drawSheet() {
+  const inside = el('div');
+  $('sheet').replaceChildren(inside);
+  sheets[at.sheet](inside, at.args || {});
+}
+function sheetHead(title) {
+  $('sheet').setAttribute('aria-label', title);
+  return el('div', { className: 'head' }, el('h2', { textContent: title, tabIndex: -1 }),
+    el('button', { type: 'button', className: 'icon well', ariaLabel: 'Close', onclick: back }, icon('x')));
+}
+// Draws a sheet again if it is still the one that is open.
+const redraw = name => { if (at.sheet === name) drawSheet(); };
+
+let toastTimer;
+function toast(text, label, act) {
+  clearTimeout(toastTimer);
+  $('toast').replaceChildren(el('span', { className: 'grow', textContent: text }), button(label, () => { $('toast').hidden = true; act(); }));
+  $('toast').hidden = false;
+  toastTimer = setTimeout(() => $('toast').hidden = true, 8000);
+}
+
+// ---- books ----
+
+const lists = {}, loading = {}, ready = {};
+let source = store.get('source') === 'bookfusion' ? 'bookfusion' : 'zotero';
+let opening = null, trouble = null;     // the book being opened, and the one that didn't open: { key, why }
 const plain = s => (s || '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const keyOf = b => b.from + ':' + b.id;
+const about = b => [b.author, b.format].filter(Boolean).join(', ');
+
+async function load(where, again) {
+  if (lists[where] && !again) return lists[where];
+  if (!loading[where] || again) loading[where] = ask('books', { from: where, again: !!again }).then(all => lists[where] = all).finally(() => delete loading[where]);
+  return loading[where];
+}
+async function checkApps() { Object.assign(ready, await ask('status')); }
+
+function bookRow(b, caption) {
+  const key = keyOf(b), bad = trouble?.key === key;
+  return el('button', { type: 'button', className: 'item', 'data-k': key, ariaCurrent: String(wide.matches && work?.key === key), disabled: !!opening, onclick: () => openBook(b) },
+    el('span', { className: 'grow' }, el('span', { className: 'name', textContent: b.title }),
+      el('span', { className: 'small ' + (bad ? 'error' : 'soft'), textContent: opening === key ? 'Opening…' : bad ? trouble.why : caption || about(b) })), icon('go'));
+}
+function showLast() {
+  const b = store.get('last'), seen = [...works.values()].map(w => w.book), last = seen.at(-1) || b;
+  const w = last && works.get(keyOf(last)), n = w ? w.hits.filter(sendable).length : 0;
+  fill($('last'), last && !$('find').value && !(wide.matches && work) && [el('h2', { textContent: 'Last book' }),
+    el('div', { className: 'group' }, bookRow(last, n ? `${many(n, 'highlight')} to send` : ''))]);
+  $('waiting').hidden = !waiting.length;
+  $('waiting').textContent = `${many(waiting.length, 'line')} scanned. Choose the book.`;
+}
+async function showBooks(again) {
+  fill($('sources'), ['zotero', 'bookfusion'].map(s => el('button', { type: 'button', ariaPressed: String(s === source), 'data-k': s,
+    onclick: () => { source = s; store.set('source', s); showBooks(); } }, icon('check'), names[s])));
+  const where = source, box = $('all');
+  const head = more => el('div', { className: 'head' }, el('h2', { className: 'grow', textContent: 'All books' }), more);
+  const stuck = (why, label, act) => fill(box, head(), el('p', { className: 'soft', textContent: why }), el('div', {}, button(label, act, 'large')));
+  if (!lists[where] || again) fill(box, head(), el('p', { className: 'soft', textContent: `Loading your ${names[where]} books…` }));
+  let all;
+  try {
+    if (!(where in ready)) await checkApps();
+    if (where !== source) return;
+    if (!ready[where].ready && (where === 'bookfusion' || ready[where].online))
+      return stuck(`${names[where]} isn't connected yet.`, 'Connect ' + names[where], () => openSheet('connect', { app: where }));
+    all = await load(where, again);
+  } catch (e) {
+    if (where === source) stuck(e.message, 'Try again', async () => { delete ready[where]; showBooks(true); });
+    return;
+  }
+  if (where !== source) return;
+  const q = plain($('find').value).split(' ').filter(Boolean);
+  const some = all.filter(b => q.every(w => plain(b.title + ' ' + b.author).includes(w)));
+  const again_ = el('button', { type: 'button', className: 'icon', 'data-k': 'again', ariaLabel: 'Load the books again', onclick: () => showBooks(true) }, icon('again'));
+  fill(box, head(again_),
+    some.length ? el('div', { className: 'group' }, some.slice(0, 200).map(b => bookRow({ ...b, from: where })))
+      : el('p', { className: 'soft', textContent: all.length ? 'No books match that search.' : `No EPUB or PDF books in ${names[where]}.` }),
+    some.length > 200 && el('p', { className: 'small soft', textContent: `Showing 200 of ${some.length}. Search to find the rest.` }));
+}
+$('find').oninput = () => { showLast(); showBooks(); };
+
+async function openBook(b) {
+  opening = keyOf(b); trouble = null; $('fileSays').hidden = true; showLast(); showBooks();
+  try {
+    if (b.from !== 'file') await ask('open_from', { from: b.from, id: b.id });
+    opened(b);
+  } catch (e) { trouble = { key: keyOf(b), why: e.message }; }
+  opening = null; showLast(); showBooks();
+}
+$('openFile').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0]; if (!f) return;
+  const says = $('fileSays'), label = $('openFile').lastElementChild;
+  says.hidden = true; $('openFile').disabled = true; label.textContent = 'Opening…';
+  try {
+    const got = await ask('open_file', f);
+    opened({ from: 'file', id: got.id, title: got.title || f.name.replace(/\.\w+$/, ''), author: got.author, format: got.kind.toUpperCase() });
+  } catch (e) { says.textContent = e.message; says.hidden = false; }
+  $('openFile').disabled = false; label.textContent = 'Open a file'; $('file').value = '';
+};
+
+// ---- the open book: its scanned lines, and the highlights they make ----
+
+const works = new Map();
+let work = null, waiting = [], newest = 0;      // waiting: lines scanned before a book was chosen
+const line = text => ({ id: ++newest, text });
+
+function opened(b) {
+  const key = keyOf(b);
+  work = works.get(key) || { key, book: b, lines: [], hits: [], to: store.get('to:' + key) || {} };
+  works.delete(key); works.set(key, work);          // the last one opened comes last
+  if (b.from !== 'file') store.set('last', { from: b.from, id: b.id, title: b.title, author: b.author, format: b.format });
+  if (waiting.length) { work.lines.push(...waiting.map(line)); waiting = []; look(); }
+  if (at.screen === 'book') showBook(); else go({ screen: 'book' }, wide.matches && at.depth > 0);
+}
+function scanned(texts) {
+  if (!work || at.screen === 'books' && !wide.matches) { waiting.push(...texts); showLast(); return; }
+  work.lines.push(...texts.map(line)); look();
+}
+
+// Places the lines in the book. One search at a time for each book, and another if lines came in meanwhile.
+async function look(w = work) {
+  if (w.busy) { w.more = true; return; }
+  w.busy = true; w.why = '';
+  const lines = [...w.lines], ids = new Set(lines.map(l => l.id));
+  if (w === work && !w.hits.some(h => !h.gone)) showBook();
+  try {
+    const rows = lines.some(l => l.text.trim()) ? await ask('match', { from: w.book.from, id: w.book.id, text: lines.map(l => l.text).join('\n') }) : [];
+    const old = w.hits;
+    w.hits = rows.map(r => ({ ...r, lines: r.lines.map(i => lines[i].id), ids: [], note: '', at: null }));
+    for (const h of old) carry(h, w.hits);
+    for (const h of w.hits) if (!h.ids.length) h.ids.push(++newest);
+    w.hits.push(...old.filter(h => !h.lines.some(l => ids.has(l))));       // typed since, so the next search finds it
+  } catch (e) { w.why = e.message; }
+  w.busy = false;
+  if (w === work) showBook();
+  if (w.more) { w.more = false; look(w); }
+}
+// The same highlight after another search, perhaps grown by a line, keeps its note and what was decided.
+const overlap = (a, b) => a.places.length && b.places.length && a.places[0].section === b.places[0].section
+  && a.places[0].start < b.places[0].end && b.places[0].start < a.places[0].end;
+function carry(h, hits) {
+  const near = hits.filter(x => x.lines.some(l => h.lines.includes(l)));
+  const x = near.find(x => overlap(x, h)) || near[0];
+  if (!x) return;
+  x.ids.push(...h.ids);
+  if (h.note) x.note = x.note ? x.note + '\n' + h.note : h.note;
+  const same = x.places.length === h.places.length && x.scan === h.scan;
+  if (same && x.status === h.status) x.at = h.at;
+  if (same) { x.sent = h.sent; x.gone = h.gone; }
+}
+const hitOf = id => work?.hits.find(h => h.ids.includes(id) && !h.gone);
+const place = h => h.at === null ? h.status === 'found' ? h.places[0] : null : h.places[h.at];
+const sendable = h => !h.gone && !h.sent && !!place(h);
+// The words of a highlight come from whole lines, and a line can hold words of two highlights.
+const ownLines = h => work.lines.filter(l => h.lines.includes(l.id) && !work.hits.some(x => x !== h && !x.gone && x.lines.includes(l.id)));
+
+function remove(h) {
+  const w = work, was = ownLines(h).map(l => [l, l.text]);
+  h.gone = true;
+  for (const [l] of was) l.text = '';               // an empty line keeps its neighbours apart
+  showBook(); $('count').focus({ preventScroll: true });
+  toast('Highlight removed.', 'Undo', () => {
+    h.gone = false;
+    for (const [l, text] of was) l.text = text;
+    if (!w.hits.includes(h)) w.hits.push(h);
+    if (w === work) showBook();
+    look(w);
+  });
+}
+
+function showBook() {
+  const live = work ? work.hits.filter(h => !h.gone) : [], n = live.filter(sendable).length;
+  const check = live.filter(h => !place(h) && h.status === 'review').length, lost = live.filter(h => h.status === 'missing').length;
+  $('title').textContent = work ? work.book.title : 'No book open';
+  showPen();
+  const some = live.length > 0;
+  $('empty').hidden = some; $('list').hidden = $('send-bar').hidden = !some;
+  if (!some) return showEmpty();
+  $('count').tabIndex = -1;
+  $('count').textContent = [many(live.length, 'highlight'), check && `${check} to check`, lost && `${lost} not found`].filter(Boolean).join(', ');
+  $('send').disabled = !n;
+  $('send').textContent = n ? `Send ${many(n, 'highlight')}` : live.every(h => h.sent) ? 'All sent' : 'Send highlights';
+  fill($('hits'), [...live].reverse().map(card));
+}
+function showEmpty() {
+  const say = (sign, title, text, main, more) => fill($('empty'), el('div', { className: 'sign' }, icon(sign)), el('h2', { textContent: title }),
+    text && el('p', { className: 'soft', textContent: text }), main, more);
+  if (!work) return say('book', 'Choose a book', 'Your highlights go in the book you open.');
+  const type = button('Type a line instead', () => openSheet('type'), 'plain');
+  if (work.busy) return say('search', 'Looking…', 'Finding your words in the book.');
+  if (work.why) return say('warn', "The search didn't work", work.why, button('Try again', () => { look(); showBook(); }, 'main'));
+  if (pen.state === 'connected') return say('pen', pen.reading ? 'Reading…' : 'Scan a line', 'It shows up here as a highlight.', null, type);
+  if (pen.state === 'looking') return say('pen', 'Looking for your pen…', pen.why || "Turn it on, and close Scanmarker's own app.", button('Stop looking', () => penSet(false), 'large'), type);
+  say('pen', 'Turn on your pen', pen.why || "Close Scanmarker's own app first. The pen talks to one app at a time.", button('Connect pen', () => penSet(true), 'main'), type);
+}
+// A few whole words on either side of the highlight.
+const lead = (s, n) => s.length > n ? '…' + s.slice(-n).replace(/^\S*\s/, '') : s && '…' + s.trimStart();
+const trail = (s, n) => s.length > n ? s.slice(0, n).replace(/\s\S*$/, '') + '…' : s && s.trimEnd() + '…';
+const quoted = (p, n = 32) => el('p', { className: 'words' }, lead(p.before, n), el('mark', { textContent: p.quote }), trail(p.after, n));
+function card(h) {
+  const p = place(h), k = more => ({ 'data-k': h.lines[0] + '/' + (h.places[0]?.start ?? '') + more }), acts = [];
+  const badge = (sign, text, kind = '') => el('span', { className: 'badge ' + kind }, icon(sign), text);
+  const hit = h.ids[0];
+  let mark = null, words, label = 'Not placed yet';
+  if (h.status === 'missing') {
+    label = 'Your scan'; mark = badge('warn', 'Not found');
+    words = [el('p', { className: 'words', textContent: h.scan }), el('p', { className: 'small soft', textContent: "These words aren't in this book. Scan them again, or fix what was misread." })];
+    acts.push(button('Fix the words', () => openSheet('type', { hit }), '', k('fix')));
+  } else if (!p && h.places.length > 1) {
+    mark = badge('warn', `In ${h.places.length} places`);
+    words = [el('p', { className: 'words' }, el('mark', { textContent: h.places[0].quote }))];
+    acts.push(button('Choose the place', () => openSheet('check', { hit }), '', k('place')));
+  } else if (!p) {
+    label = h.places[0].label; mark = badge('warn', 'Rough match');
+    words = [quoted(h.places[0]), el('p', { className: 'small soft', textContent: 'You scanned: ' + h.scan })];
+    acts.push(button("It's right", () => { h.at = 0; showBook(); }, '', k('right')), button('Fix the words', () => openSheet('type', { hit }), 'plain', k('fix')));
+  } else {
+    label = p.label; words = [quoted(p)];
+    if (h.sent) mark = badge('check', 'Sent', 'sent');
+    if (h.note) words.push(h.sent ? el('p', { className: 'noted', textContent: h.note })
+      : el('button', { type: 'button', className: 'noted', textContent: h.note, ariaLabel: 'Edit note: ' + h.note, ...k('note'), onclick: () => openSheet('note', { hit }) }));
+    else if (!h.sent) acts.push(button('Add note', () => openSheet('note', { hit }), 'plain', k('note'), 'note'));
+    if (!h.sent && h.places.length > 1) acts.push(button('Change the place', () => openSheet('check', { hit }), 'plain', k('place')));
+  }
+  return el('article', { className: 'hit' }, el('div', { className: 'head' }, el('span', { className: 'grow small soft', textContent: label }), mark,
+    el('button', { type: 'button', className: 'icon', ariaLabel: 'Remove highlight', ...k('x'), onclick: () => remove(h) }, icon('x'))),
+    words, acts.length > 0 && el('div', { className: 'acts' }, acts));
+}
+$('send').onclick = () => openSheet('send');
+$('type').onclick = () => openSheet('type');
+
+// ---- the pen ----
+
+let pen = { state: 'off', why: '', scans: 0, hand: 'left', reading: false }, penSeen = null, penNews = -1, penTimer, penTrouble = '';
+async function penLook() {
+  clearTimeout(penTimer);
+  try {
+    const p = await ask('pen_status', { after: penSeen ?? 0, seen: penNews, wait: 20 }), before = pen;
+    pen = p;
+    if (penSeen !== null && p.lines.length) {
+      penTrouble = p.lines.at(-1).why || '';
+      const texts = p.lines.filter(l => l.text).map(l => l.text);
+      if (texts.length) scanned(texts);
+    }
+    penSeen = p.read; penNews = p.version;
+    showPen();
+    if (!$('empty').hidden) showEmpty();
+    if (at.screen === 'settings' && ['state', 'why', 'hand', 'scans'].some(k => before[k] !== p[k])) showSettings();
+    penTimer = setTimeout(penLook, 0);         // the answer comes as soon as there is news
+  } catch (e) { penTrouble = e.message; showPen(); penTimer = setTimeout(penLook, 3000); }
+}
+const penWords = () => pen.state === 'connected' ? pen.reading ? 'Reading…' : 'Pen connected' : pen.state === 'looking' ? 'Looking for your pen…' : 'Pen not connected';
+function showPen() {
+  const on = pen.state === 'connected', says = $('penSays'), text = penWords();
+  says.hidden = !work;
+  if (says.textContent !== text) { says.className = 'small line ' + (on ? 'good' : 'soft'); says.replaceChildren(...[on && icon('check'), text].filter(Boolean)); }
+  // With highlights on the screen there is no other place that says what is wrong with the pen.
+  const some = !!work && work.hits.some(h => !h.gone), why = penTrouble || work && some && work.why || (some && !on ? pen.why || (pen.state === 'off' ? 'The pen is off.' : '') : '');
+  const box = $('trouble');
+  box.hidden = !why;
+  if (why && box.dataset.why !== pen.state + why) fill(box, icon('warn'), el('span', { className: 'grow', textContent: why }),
+    some && pen.state === 'off' && !penTrouble && button('Connect pen', () => penSet(true)),
+    some && !penTrouble && work.why && button('Try again', () => look()));
+  box.dataset.why = why ? pen.state + why : '';
+}
+async function penSet(on) {
+  penTrouble = '';
+  try { await ask(on ? 'pen_start' : 'pen_stop'); localStorage.setItem('pen', on ? 'on' : ''); } catch (e) { penTrouble = e.message; showPen(); }
+}
+
+// ---- settings ----
+
+function showSettings() {
+  const row = (name, right, caption, kind = 'soft') => el('div', { className: 'item' }, el('div', { className: 'grow' }, el('span', { className: 'name', textContent: name }),
+    caption && el('p', { className: 'small ' + kind, textContent: caption })), right);
+  const hands = [['left', 'Left'], ['right', 'Right'], ['auto', 'Either']].map(([value, name]) => el('label', {},
+    el('input', { type: 'radio', className: 'pick', name: 'hand', value, checked: pen.hand === value, 'data-k': 'hand-' + value,
+      onchange: () => { pen.hand = value; ask('pen_hand', { hand: value }).catch(e => { penTrouble = e.message; showPen(); }); } }), el('span', {}, icon('check'), name)));
+  const appRow = app => {
+    if (!(app in ready)) return row(names[app], el('span', { className: 'soft', textContent: 'Checking…' }));
+    const connected = [el('span', { className: 'line good' }, icon('check'), 'Connected')];
+    if (app === 'zotero' && !ready.zotero.online)      // on this computer, through Zotero itself
+      return ready.zotero.ready ? row(names[app], connected[0]) : row(names[app], button('Try again', recheck, '', { 'data-k': 'zotero' }), ready.zotero.why, 'error');
+    if (!ready[app].ready) return row(names[app], button('Connect', () => openSheet('connect', { app }), '', { 'data-k': app, ariaLabel: 'Connect ' + names[app] }));
+    return el('button', { type: 'button', className: 'item', 'data-k': app, onclick: () => openSheet('connected', { app }) }, el('span', { className: 'grow name', textContent: names[app] }), connected, icon('go'));
+  };
+  const part = (title, ...rows) => el('div', { className: 'stack' }, el('h2', { textContent: title }), el('div', { className: 'group' }, rows.filter(Boolean)));
+  const on = pen.state !== 'off';
+  fill($('options'),
+    part('Pen', row('Scanmarker Air', button(on ? 'Disconnect' : 'Connect', () => penSet(!on), '', { 'data-k': 'pen' }), pen.why || penWords()),
+      el('div', { className: 'block', role: 'radiogroup', ariaLabel: 'Hand you scan with' }, el('span', { className: 'name', textContent: 'Hand you scan with' }), el('div', { className: 'hands' }, hands))),
+    part('Your apps', apps.map(appRow)),
+    part('Help', pen.scans > 0 && el('button', { type: 'button', className: 'item', 'data-k': 'save', onclick: saveRecording }, el('span', { className: 'grow name', textContent: 'Save a pen recording' }), icon('go')),
+      el('a', { className: 'item', href: 'https://github.com/Perlsowisdom/analog-to-digital-highlighter/blob/main/PRIVACY.md', target: '_blank', rel: 'noopener' }, el('span', { className: 'grow name', textContent: 'Privacy' }), icon('go')),
+      row('Version', el('span', { className: 'soft', textContent: version }))));
+}
+async function recheck() {
+  try { await checkApps(); } catch (e) { penTrouble = e.message; showPen(); }
+  if (at.screen === 'settings') showSettings();
+}
+async function saveRecording() {
+  try {
+    const text = JSON.stringify(await ask('pen_recording'));
+    if (window.Phone) return window.Phone.share('pen-recording.json', text);
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    el('a', { href: url, download: 'pen-recording.json' }).click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) { toast("The recording wasn't saved. " + e.message, 'Try again', saveRecording); }
+}
+
+// ---- where highlights go ----
 
 // The same book in another app: most words of the title in common.
 function twin(list, title) {
@@ -116,236 +628,192 @@ function twin(list, title) {
   }
   return top > .75 ? best : null;
 }
-
-async function load(where, again) {
-  if (!lists[where] || again) lists[where] = await ask('books', { from: where, again: !!again });
-  return lists[where];
+// Which book in that app, by id: '' is the Readwise list, null is not chosen yet.
+async function target(w, app) {
+  const all = await load(app), to = w.to[app] ||= { on: true };
+  if (to.id === undefined || to.id && !all.some(b => b.id === to.id)) to.id = w.book.from === app ? w.book.id : twin(all, w.book.title)?.id ?? (app === 'readwise' ? '' : null);
+  return to.id ? all.find(b => b.id === to.id) : null;
 }
+const remember = w => store.set('to:' + w.key, w.to);
+const going = (w, app) => ready[app]?.ready && w.to[app]?.on && w.to[app].id !== null && w.to[app].id !== undefined;
 
-async function showBooks() {
-  const where = $('source').value, file = where === 'file';
-  $('findBox').hidden = $('pickBox').hidden = file; $('fileBox').hidden = !file;
-  if (file) return say('bookSays', '');
-  say('bookSays', 'Loading your ' + names[where] + ' books…');
-  try {
-    const all = await load(where), q = plain($('find').value).split(' ').filter(Boolean);
-    if ($('source').value !== where) return;
-    const some = all.filter(b => q.every(w => plain(b.title + ' ' + b.author).includes(w)));
-    $('pick').replaceChildren(...some.slice(0, 200).map(b => el('option', { value: b.id, textContent: `${b.title}${b.author ? ', ' + b.author : ''} (${b.format})` })));
-    if (phone) showTaps();
-    if (!book) say('bookSays', some.length ? `${some.length} books` : 'No books match that search.');
-    else tellBook();
-  } catch (e) { $('pick').replaceChildren(); say('bookSays', e.message, 'error'); }
-}
-// A phone shows a list to tap: its own version of the list box hides the books.
-function showTaps() {
-  $('pick').hidden = true; $('taps').hidden = !$('pick').options.length;
-  if (book && lists[book.from] === lists[$('source').value]) $('pick').value = book.id;
-  $('taps').replaceChildren(...[...$('pick').options].map(o => {
-    const b = el('button', { textContent: o.textContent, ariaPressed: String(o.selected) });
-    b.onclick = () => { $('pick').value = o.value; for (const x of $('taps').children) x.ariaPressed = String(x === b); $('pick').onchange(); };
-    return b;
-  }));
-}
-const tellBook = () => say('bookSays', `Open: ${book.title}`, 'ok');
+const sheets = {
+  check(box, { hit }) {
+    const h = hitOf(hit); let k = h.at ?? 0;
+    box.append(sheetHead('Choose the place'), el('div', { className: 'stack', role: 'radiogroup', ariaLabel: 'Places in the book' }, h.places.map((p, n) => el('label', { className: 'choice' },
+      el('input', { type: 'radio', name: 'place', checked: n === k, onchange: () => k = n }), el('div', { className: 'grow' }, el('p', { className: 'small soft', textContent: p.label }), quoted(p, 60))))),
+      button('Use this place', () => { const now = hitOf(hit); if (now?.places.length > k) now.at = k; back(); }, 'main'));
+  },
 
-async function opened(b) {
-  book = b; hits = []; showHits(); tellBook(); $('sent').replaceChildren();
-  for (const k of Object.keys(choice)) delete choice[k];
-  if (book.from in names) choice[book.from] = book.id;
-  $('scans').focus();
-  await showApps();
-}
+  note(box, { hit }) {
+    const h = hitOf(hit), text = el('textarea', { value: h.note, 'data-first': '', ariaLabel: 'Note' });
+    box.append(sheetHead('Note'), text, button('Save note', () => { const now = hitOf(hit); if (now) now.note = text.value.trim(); back(); }, 'main'));
+  },
 
-$('source').onchange = showBooks;
-$('find').oninput = showBooks;
-$('pick').onchange = async () => {
-  const from = $('source').value, b = lists[from].find(x => x.id === $('pick').value);
-  say('bookSays', 'Opening ' + b.title + '…');
-  try { const got = await ask('open_from', { from, id: b.id }); await opened({ from, id: b.id, title: b.title, author: b.author, kind: got.kind }); }
-  catch (e) { book = null; say('bookSays', e.message, 'error'); }
-};
-$('file').onchange = async () => {
-  const f = $('file').files[0]; if (!f) return;
-  say('bookSays', 'Opening ' + f.name + '…');
-  try { const got = await ask('open_file', f); await opened({ from: 'file', id: got.id, title: got.title || f.name.replace(/\.\w+$/, ''), author: got.author, kind: got.kind }); }
-  catch (e) { book = null; say('bookSays', e.message, 'error'); }
-};
+  type(box, { hit }) {
+    const old = hitOf(hit), title = old ? 'Fix the words' : 'Type a line';
+    const text = el('textarea', { value: old ? old.scan : '', 'data-first': '', ariaLabel: title }), says = el('p', { className: 'error', role: 'status' });
+    box.append(sheetHead(title), text, !old && el('p', { className: 'small soft', textContent: 'Leave an empty line between separate highlights.' }) || '', says,
+      button(old ? 'Find these words' : 'Add', () => {
+        const words = text.value.trim();
+        if (!words) { says.textContent = 'Type some words from the book first.'; return; }
+        const h = old && hitOf(hit), fresh = [line(''), ...words.split('\n').map(line), line('')], own = h ? ownLines(h) : [];
+        if (h) h.gone = true;
+        const where = own.length ? work.lines.indexOf(own[0]) : work.lines.length;
+        for (const l of own) l.text = '';
+        work.lines.splice(where, 0, ...fresh);
+        // The highlight stays, with its note, until the new words are found.
+        if (h) work.hits.push({ ids: h.ids, note: h.note, at: null, status: 'missing', scan: words, places: [], lines: fresh.map(l => l.id) });
+        look(); back();
+      }, 'main'));
+  },
 
-$('go').onclick = async () => {
-  if (!book) return say('matchSays', 'Open a book first.', 'error');
-  if (!$('scans').value.trim()) return say('matchSays', 'Scan or paste some text first.', 'error');
-  $('go').disabled = true; say('matchSays', 'Looking…');
-  try {
-    const rows = await ask('match', { from: book.from, id: book.id, text: $('scans').value });
-    // Searching again as more scans arrive keeps the ticks and notes already made.
-    const before = new Map(hits.map(h => [h.scan, h]));
-    hits = rows.map(r => {
-      const h = { ...r, use: r.status === 'found', at: 0, note: '' }, old = before.get(r.scan);
-      return old && old.status === r.status && old.places.length === r.places.length ? { ...h, use: old.use, at: old.at, note: old.note } : h;
-    });
-    const n = s => rows.filter(r => r.status === s).length;
-    say('matchSays', [`${n('found')} found`, n('review') && `${n('review')} to check`, n('missing') && `${n('missing')} not found`].filter(Boolean).join(', '));
-    $('sent').replaceChildren(); showHits();
-  } catch (e) { say('matchSays', e.message, 'error'); }
-  $('go').disabled = false;
-  if (again) { again = false; look(); }
-};
-
-let typing;
-let again = false;
-// Searches now, or once the search under way is done.
-function look() {
-  if (!book || !$('scans').value.trim()) return;
-  if ($('go').disabled) again = true; else $('go').click();
-}
-$('scans').oninput = () => { clearTimeout(typing); typing = setTimeout(look, 1000); };
-
-let penOn = false, penTimer, penSeen = null, penNews = -1, penTrouble = '';
-async function penLook() {
-  clearTimeout(penTimer);
-  try {
-    const p = await ask('pen_status', { after: penSeen ?? 0, seen: penNews, wait: 20 });
-    if (penSeen !== null && p.lines.length) {
-      const text = p.lines.filter(l => l.text).map(l => l.text).join('\n');
-      penTrouble = p.lines.at(-1).why || '';
-      if (text) {
-        const box = $('scans');
-        box.value += (box.value && !box.value.endsWith('\n') ? '\n' : '') + text + '\n';
-        box.scrollTop = box.scrollHeight; look();
+  send(box) {
+    const w = work, n = w.hits.filter(sendable).length, left = w.hits.filter(h => !h.gone && !h.sent && !place(h)).length;
+    const rows = el('div', { className: 'group' }), go_ = button('Send', () => sendAll(w), 'main', { disabled: true });
+    const count = () => go_.disabled = !n || !apps.some(app => going(w, app));
+    const row = (app, caption, kind, ...right) => el('div', { className: 'item' }, el('div', { className: 'grow' }, el('span', { className: 'name', style: 'font-weight:600', textContent: names[app] }),
+      el('p', { className: 'small ' + kind, textContent: caption })), right);
+    const draw = async app => {
+      const box = el('div'); rows.append(box);
+      const put = (...a) => { box.replaceChildren(row(app, ...a)); count(); };
+      const again = text => button('Try again', async () => { put(text, 'soft'); try { await checkApps(); } catch {} redraw('send'); });
+      if (!ready[app]?.ready) {
+        if (app === 'zotero' && !ready.zotero?.online) return put(ready.zotero?.why || "Zotero isn't open.", 'error', again('Checking…'));
+        return put('Not connected', 'soft', button('Connect', () => openSheet('connect', { app }), '', { ariaLabel: 'Connect ' + names[app] }));
       }
-    }
-    penSeen = p.read; penNews = p.version;
-    penOn = p.state !== 'off';
-    if (document.activeElement !== $('hand')) $('hand').value = p.hand;
-    $('penGo').textContent = penOn ? 'Disconnect pen' : 'Connect pen';
-    $('penSave').hidden = !p.scans;
-    const n = p.scans ? ` ${p.scans} scan${p.scans > 1 ? 's' : ''} recorded.` : '';
-    say('penSays', p.state === 'connected' ? (penTrouble || (p.reading ? 'Reading…' : 'Connected. Scan away.')) : p.state === 'looking' ? (p.why || 'Looking for the pen…') + n : (p.why + n).trim(), p.state === 'connected' ? (penTrouble ? 'error' : 'ok') : 'soft');
-    penTimer = setTimeout(penLook, 0);         // the answer comes as soon as there is news
-  } catch (e) { say('penSays', e.message, 'error'); penTimer = setTimeout(penLook, 3000); }
-}
-$('penGo').onclick = async () => { penTrouble = ''; try { await ask(penOn ? 'pen_stop' : 'pen_start'); localStorage.setItem('pen', penOn ? '' : 'on'); } catch (e) { say('penSays', e.message, 'error'); } };
-$('hand').onchange = () => ask('pen_hand', { hand: $('hand').value }).catch(e => say('penSays', e.message, 'error'));
-$('penSave').onclick = async () => {
-  try {
-    if (window.Phone) return window.Phone.share('pen-recording.json', JSON.stringify(await ask('pen_recording')));
-    const url = URL.createObjectURL(new Blob([JSON.stringify(await ask('pen_recording'))], { type: 'application/json' }));
-    el('a', { href: url, download: 'pen-recording.json' }).click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
-  } catch (e) { say('penSays', e.message, 'error'); }
+      put('Looking for this book…', 'soft');
+      try {
+        const b = await target(w, app), to = w.to[app], change = text => button(text, () => openSheet('target', { app }), 'link', { ariaLabel: `${text} in ${names[app]}` });
+        if (to.id === null) return put('No book chosen', 'soft', change('Choose book'));
+        const on = el('input', { type: 'checkbox', role: 'switch', className: 'pick', checked: to.on, ariaLabel: 'Send to ' + names[app], onchange: () => { to.on = on.checked; remember(w); count(); } });
+        put(b ? b.title : 'Highlights list', 'soft', change('Change'), el('label', { className: 'switch' }, on, el('span')));
+      } catch (e) { put(e.message, 'error', again('Checking…')); }
+    };
+    box.append(sheetHead(`Send ${many(n, 'highlight')}`), rows, left ? el('p', { className: 'soft', textContent: `${many(left, 'highlight')} still ${left === 1 ? 'needs' : 'need'} checking and ${left === 1 ? 'stays' : 'stay'} here.` }) : '', go_);
+    (apps.every(a => a in ready) ? Promise.resolve() : checkApps().catch(() => {})).then(() => apps.forEach(draw));
+  },
+
+  target(box, { app }) {
+    const w = work, find = el('input', { type: 'search', placeholder: 'Search books', ariaLabel: 'Search books', autocomplete: 'off', oninput: () => draw() }), out = el('div', { className: 'stack' });
+    const choose = id => { w.to[app] = { on: true, id }; remember(w); back(); };
+    const option = (id, title, caption) => el('button', { type: 'button', className: 'item', ariaCurrent: String(w.to[app]?.id === id), onclick: () => choose(id) },
+      el('span', { className: 'grow' }, el('span', { className: 'name', textContent: title }), caption && el('span', { className: 'small soft', textContent: caption })), w.to[app]?.id === id && icon('check'));
+    const draw = async again => {
+      try {
+        if (again || !lists[app]) out.replaceChildren(el('p', { className: 'soft', textContent: `Loading your ${names[app]} books…` }));
+        const all = await load(app, again), q = plain(find.value).split(' ').filter(Boolean);
+        const some = all.filter(b => q.every(x => plain(b.title + ' ' + b.author).includes(x))), rows = some.slice(0, 100).map(b => option(b.id, b.title, about(b)));
+        if (app === 'readwise' && !q.length) rows.unshift(option('', 'Highlights list', 'Not marked on a page'));
+        out.replaceChildren(rows.length ? el('div', { className: 'group' }, rows) : el('p', { className: 'soft', textContent: 'No books match that search.' }),
+          some.length > 100 ? el('p', { className: 'small soft', textContent: `Showing 100 of ${some.length}. Search to find the rest.` }) : '');
+      } catch (e) { out.replaceChildren(el('p', { className: 'error', textContent: e.message })); }
+    };
+    box.append(sheetHead('Book in ' + names[app]), el('label', { className: 'search' }, icon('search'), find), out, button('Load the list again', () => draw(true), 'large'));
+    draw();
+  },
+
+  sent(box) {
+    const { rows, busy } = work.sending || { rows: [] };
+    const bad = r => r.error || r.lost?.length || r.failed?.length, none = !busy && rows.every(r => r.error);
+    box.append(sheetHead(busy ? 'Sending…' : none ? 'Not sent' : 'Sent'), el('div', { className: 'group', role: 'status' }, rows.map(r => el('div', { className: 'item high' },
+      el('span', { className: 'round ' + (r.busy ? 'soft' : bad(r) ? 'warn' : 'good') }, icon(r.busy ? 'go' : bad(r) ? 'warn' : 'check')),
+      el('div', { className: 'grow' }, el('span', { className: 'name', style: 'font-weight:600', textContent: names[r.app] }), el('p', { textContent: r.says }),
+        [...(r.lost || []), ...(r.failed || [])].map(q => el('p', { className: 'small soft', textContent: '“' + (q.length > 120 ? q.slice(0, 120) + '…' : q) + '”' })))))),
+      button(busy ? 'Keep scanning' : none ? 'Back to highlights' : 'Keep scanning', back, busy ? 'large' : 'main'));
+  },
+
+  connect(box, { app }) {
+    const says = el('p', { className: 'error', role: 'status' });
+    const done = async () => { delete lists[app]; try { await checkApps(); } catch {} if (at.sheet === 'connect' && at.args.app === app) back(); };
+    box.append(sheetHead('Connect ' + names[app]));
+    if (app === 'bookfusion') return connectBookFusion(box, says, done);
+    const link = app === 'readwise' ? 'https://readwise.io/access_token'
+      : 'https://www.zotero.org/settings/keys/new?' + new URLSearchParams({ name: 'Analog to Digital Highlighter', library_access: 1, notes_access: 1, write_access: 1 });
+    const [site, name, how] = app === 'readwise' ? ['readwise.io', 'Access token', 'Sign in there and copy the access token.'] : ['zotero.org', 'Key', 'Sign in there, press Save Key and copy the key.'];
+    const key = el('input', { type: 'password', autocomplete: 'off' });
+    const go_ = button('Connect', async () => {
+      if (!key.value.trim()) { says.textContent = `Paste the ${name.toLowerCase()} first.`; return; }
+      go_.disabled = true; says.textContent = '';
+      try { await ask('connect_' + app, { token: key.value }); await done(); } catch (e) { says.textContent = e.message; }
+      go_.disabled = false;
+    }, 'main');
+    key.onkeydown = e => { if (e.key === 'Enter') go_.click(); };
+    box.append(el('p', { textContent: how }), el('a', { className: 'button large', href: link, target: '_blank', rel: 'noopener', textContent: 'Open ' + site }),
+      el('label', { className: 'field' }, name, key), says, go_);
+  },
+
+  connected(box, { app }) {
+    const says = el('p', { className: 'error', role: 'status' });
+    box.append(sheetHead(names[app]), el('p', { className: 'line good' }, icon('check'), 'Connected'), says, button('Disconnect', async () => {
+      try { await ask('disconnect', { from: app }); delete lists[app]; await checkApps(); back(); } catch (e) { says.textContent = e.message; }
+    }, 'large'));
+  },
 };
 
-function showHits() {
-  $('hits').replaceChildren(...hits.map((h, i) => {
-    if (h.status === 'missing') return el('div', { className: 'hit' }, el('span'), el('div', {}, el('p', { textContent: h.scan }), el('p', { className: 'error', textContent: 'Not found in this book. Scan it again, or add a few more words.' })));
-    const p = h.places[h.at], box = el('input', { type: 'checkbox', checked: h.use, ariaLabel: 'Send this highlight' });
-    box.onchange = () => { h.use = box.checked; count(); };
-    const body = el('div', {}, el('p', { className: 'soft', textContent: p.label }),
-      el('p', {}, el('span', { className: 'near', textContent: '…' + p.before }), el('mark', { textContent: p.quote }), el('span', { className: 'near', textContent: p.after + '…' })));
-    if (h.status === 'review') {
-      body.append(el('p', { className: 'error', textContent: h.places.length > 1 ? `These words are in ${h.places.length} places. Pick the right one, then tick it.` : 'This is a rough match. Tick it if it is right.' }), el('p', { className: 'soft', textContent: 'Scan: ' + h.scan }));
-      if (h.places.length > 1) {
-        const s = el('select', { ariaLabel: 'Place in the book' }, ...h.places.map((q, k) => el('option', { value: k, textContent: `${q.label}: …${q.before.slice(-30)}[…]${q.after.slice(0, 30)}…` })));
-        s.value = h.at; s.onchange = () => { h.at = +s.value; showHits(); }; body.append(s);
-      }
-    }
-    const note = el('input', { type: 'text', value: h.note, placeholder: 'Note (optional)', ariaLabel: 'Note' });
-    note.oninput = () => h.note = note.value; note.style.marginTop = '8px'; body.append(note);
-    return el('div', { className: 'hit' }, box, body);
-  }));
-  count();
-}
-function count() {
-  const n = hits.filter(h => h.use).length;
-  $('send').disabled = !n || !Object.keys(names).some(a => on[a] && ready[a]?.ready);
-  $('send').textContent = n ? `Send ${n} highlight${n > 1 ? 's' : ''}` : 'Send highlights';
-}
-
-async function showApps() {
-  Object.assign(ready, await ask('status'));
-  const rows = [];
-  for (const app of Object.keys(names)) {
-    const right = el('div'), box = el('input', { type: 'checkbox', checked: on[app], id: 'on-' + app });
-    box.onchange = () => { on[app] = box.checked; count(); };
-    rows.push(el('div', { className: 'app' }, el('div', {}, el('label', {}, box, ' ' + names[app])), right));
-    if (!ready[app].ready) {
-      if (app === 'zotero' && ready.zotero.online) askZotero(right);
-      else if (app === 'zotero') { const b = el('button', { textContent: 'Try again' }); b.onclick = () => { delete lists.zotero; showBooks(); showApps(); }; right.append(el('p', { className: 'error', textContent: ready.zotero.why }), b); }
-      if (app === 'readwise') askReadwise(right);
-      if (app === 'bookfusion') askBookFusion(right);
-      continue;
-    }
-    if (!book) { right.append(el('p', { className: 'soft', textContent: 'Ready' })); continue; }
-    right.append(el('p', { className: 'soft', textContent: 'Looking for this book…' }));
-    fillChoice(app, right);
-  }
-  $('apps').replaceChildren(...rows); count();
-}
-
-async function fillChoice(app, right) {
+let signIn = 0;         // only the newest BookFusion sign-in goes on waiting
+async function connectBookFusion(box, says, done) {
+  const mine = ++signIn, out = el('div', { className: 'stack' }, el('p', { className: 'soft', textContent: 'Getting a code…' }));
+  const current = () => mine === signIn && box.isConnected;
+  box.append(out, says);
   try {
-    const mine = book, all = await load(app);
-    if (mine !== book) return;
-    if (!(app in choice)) choice[app] = twin(all, book.title)?.id || '';
-    const none = app === 'readwise' ? 'Highlights list only' : 'Choose the book';
-    const s = el('select', { ariaLabel: names[app] + ' book' }, el('option', { value: '', textContent: none }), ...all.map(b => el('option', { value: b.id, textContent: `${b.title}${b.author ? ', ' + b.author : ''} (${b.format})` })));
-    s.value = choice[app]; s.onchange = () => choice[app] = s.value;
-    const again = el('button', { textContent: 'Refresh list' }); again.onclick = async () => { again.disabled = true; delete choice[app]; try { await load(app, true); } catch {} fillChoice(app, right); };
-    right.replaceChildren(el('div', { className: 'row' }, el('div', { className: 'grow' }, s), again));
-    if (app === 'readwise') right.append(el('p', { className: 'soft', textContent: 'Pick the book if you keep a copy in Reader, and the highlight is marked on its page. Otherwise it goes in your Readwise highlights.' }));
-  } catch (e) { right.replaceChildren(el('p', { className: 'error', textContent: e.message })); }
-}
-
-function askZotero(right) {
-  const link = 'https://www.zotero.org/settings/keys/new?' + new URLSearchParams({ name: 'Analog to Digital Highlighter', library_access: 1, notes_access: 1, write_access: 1 });
-  const key = el('input', { type: 'password', autocomplete: 'off', id: 'zk' }), go = el('button', { textContent: 'Connect Zotero' }), msg = el('p', { className: 'error' });
-  go.onclick = async () => { try { await ask('connect_zotero', { token: key.value }); delete lists.zotero; showBooks(); showApps(); } catch (e) { msg.textContent = e.message; } };
-  right.append(el('label', { htmlFor: 'zk' }, 'Key from ', el('a', { href: link, target: '_blank', rel: 'noopener', textContent: 'zotero.org' }), ' (sign in, press Save Key and copy it)'), el('div', { className: 'row' }, el('div', { className: 'grow' }, key), go), msg);
-}
-function askReadwise(right) {
-  const key = el('input', { type: 'password', autocomplete: 'off', id: 'rw' }), go = el('button', { textContent: 'Connect Readwise' }), msg = el('p', { className: 'error' });
-  go.onclick = async () => { try { await ask('connect_readwise', { token: key.value }); showApps(); } catch (e) { msg.textContent = e.message; } };
-  right.append(el('label', { htmlFor: 'rw' }, 'Access token from ', el('a', { href: 'https://readwise.io/access_token', target: '_blank', rel: 'noopener', textContent: 'readwise.io/access_token' })), el('div', { className: 'row' }, el('div', { className: 'grow' }, key), go), msg);
-}
-function askBookFusion(right) {
-  const go = el('button', { textContent: 'Connect BookFusion' }), msg = el('div');
-  go.onclick = async () => {
-    go.disabled = true;
-    try {
-      const d = await ask('connect_bookfusion');
-      msg.replaceChildren(el('p', {}, 'Open ', el('a', { href: d.link, target: '_blank', rel: 'noopener', textContent: 'bookfusion.com/device' }), ' and enter this code. BookFusion will call this app “KOReader”.'), el('p', { className: 'code', textContent: d.code }));
-      for (;;) { await new Promise(r => setTimeout(r, d.every * 1000)); if (!(await ask('poll_bookfusion')).waiting) break; }
-      showApps();
-    } catch (e) { msg.replaceChildren(el('p', { className: 'error', textContent: e.message })); go.disabled = false; }
-  };
-  right.append(go, msg);
-}
-
-$('send').onclick = async () => {
-  const items = hits.filter(h => h.use).map(h => ({ quote: h.places[h.at].quote, near: h.places[h.at].near, note: h.note }));
-  $('send').disabled = true; $('sent').replaceChildren();
-  for (const app of Object.keys(names)) {
-    if (!on[app] || !ready[app]?.ready) continue;
-    const line = el('p', { textContent: names[app] + ': sending…' }); $('sent').append(line);
-    if (app !== 'readwise' && !choice[app]) { line.textContent = `${names[app]}: skipped, because no book is chosen there.`; line.className = 'error'; continue; }
-    if (app === 'zotero' && !phone) line.textContent = 'Zotero: sending. If Zotero asks for permission, choose “Always Allow”.';
-    try {
-      const rows = await ask('send', { to: app, id: choice[app] || '', from: book.from, from_id: book.id, title: book.title, author: book.author, items });
-      const n = r => rows.filter(x => x.result === r).length;
-      const parts = [n('sent') && `${n('sent')} added`, n('already') && `${n('already')} already there`, n('lost') && `${n('lost')} not found in that copy of the book`, n('failed') && `${n('failed')} refused`].filter(Boolean);
-      line.textContent = `${names[app]}: ${parts.join(', ')}.`; line.className = n('lost') || n('failed') ? 'error' : 'ok';
-      for (const r of rows.filter(x => x.result === 'lost' || x.result === 'failed')) $('sent').append(el('p', { className: 'soft', textContent: r.quote }));
-    } catch (e) { line.textContent = `${names[app]}: ${e.message}`; line.className = 'error'; }
+    const d = await ask('connect_bookfusion');
+    if (!current()) return;
+    out.replaceChildren(el('p', { textContent: 'Enter this code at bookfusion.com/device. BookFusion will call this app “KOReader”.' }), el('p', { className: 'code', textContent: d.code }),
+      el('a', { className: 'button main', href: d.link, target: '_blank', rel: 'noopener', textContent: 'Open bookfusion.com' }), el('p', { className: 'soft', textContent: 'Waiting for you to enter it…' }));
+    do { await new Promise(r => setTimeout(r, d.every * 1000)); if (!current()) return; } while ((await ask('poll_bookfusion')).waiting);
+    if (current()) await done(); else checkApps().catch(() => {});
+  } catch (e) {
+    if (!current()) return;
+    says.textContent = e.message; out.replaceChildren(button('Get a new code', () => drawSheet(), 'main'));
   }
-  count();
-};
+}
+
+async function sendAll(w) {
+  if (w.sending?.busy) return openSheet('sent', {}, true);
+  const hits = w.hits.filter(sendable), items = hits.map(h => ({ quote: place(h).quote, near: place(h).near, note: h.note }));
+  const rows = apps.filter(app => going(w, app)).map(app => ({ app, busy: true, says: 'Waiting…' })), result = hits.map(() => []);
+  w.sending = { rows, busy: true };
+  remember(w);
+  openSheet('sent', {}, true);
+  for (const r of rows) {
+    r.says = r.app === 'zotero' && !phone ? 'Sending. If Zotero asks for permission, choose “Always Allow”.' : 'Sending…';
+    if (w === work) redraw('sent');
+    try {
+      const got = await ask('send', { to: r.app, id: w.to[r.app].id, from: w.book.from, from_id: w.book.id, title: w.book.title, author: w.book.author, items });
+      got.forEach((x, i) => result[i]?.push(x.result));
+      const of = kind => got.filter(x => x.result === kind), n = kind => of(kind).length;
+      r.lost = of('lost').map(x => x.quote); r.failed = of('failed').map(x => x.quote);
+      r.says = [n('sent') && `${n('sent')} added`, n('already') && `${n('already')} already there`, n('lost') && `${n('lost')} not in that copy of the book`, n('failed') && `${n('failed')} refused`].filter(Boolean).join(', ') + '.';
+    } catch (e) { r.error = true; r.says = e.message; for (const x of result) x.push('failed'); }
+    r.busy = false;
+    if (w === work) redraw('sent');
+  }
+  // Sent is what reached an app and that no app has to be asked for again.
+  const done = new Set(hits.filter((h, i) => !result[i].includes('failed') && result[i].some(x => x !== 'lost')).flatMap(h => h.lines.map(l => l + '/' + place(h).start)));
+  for (const h of w.hits) if (place(h) && h.lines.some(l => done.has(l + '/' + place(h).start))) h.sent = true;
+  w.lines.push(line(''));       // what is scanned next is a new highlight
+  w.sending.busy = false;
+  if (w === work) {
+    redraw('sent'); showBook();
+    if (at.sheet !== 'sent') toast(rows.some(r => r.error || r.failed.length) ? "Some highlights weren't sent." : 'Highlights sent.', 'Details', () => openSheet('sent'));
+  }
+}
+
+// ---- start ----
 
 ask('update').then(u => {
   if (!u.version) return;
-  $('update').append(`Version ${u.version} is out. `, el('a', { href: u.link, target: '_blank', rel: 'noopener', textContent: 'Download it' }), phone ? ' and open the file to install it.' : ', close the app and open the file to install it.');
+  $('update').append(el('div', { className: 'item' }, el('div', { className: 'grow' }, el('span', { className: 'name', textContent: `Version ${u.version} is out` }),
+    el('p', { className: 'small soft', textContent: phone ? 'Download it and open the file.' : 'Download it, close the app and open the file.' })),
+    el('a', { className: 'button', href: u.link, target: '_blank', rel: 'noopener', textContent: 'Download' })));
   $('update').hidden = false;
 }).catch(() => {});
-(localStorage.getItem('pen') ? ask('pen_start').catch(() => {}) : Promise.resolve()).then(penLook); showBooks(); showApps().catch(e => say('bookSays', e.message, 'error'));
+wide.addEventListener('change', () => { showLast(); showBook(); });
+history.replaceState(at, '');
+show(at); showBook();
+checkApps().then(() => at.screen === 'settings' && showSettings()).catch(() => {});
+(localStorage.getItem('pen') ? ask('pen_start').catch(() => {}) : Promise.resolve()).then(penLook);
 </script>
 </body>
 </html>

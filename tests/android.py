@@ -72,18 +72,18 @@ async def main():
             print(adb("logcat", "-d", "-t", "150", "python.stderr:V", "highlighter:V", "AndroidRuntime:E", "*:S"))
             sys.exit(f"Waited in vain for {code}. Page: {await run('return document.body.innerText')}")
 
-        await until("typeof showApps === 'function' && document.readyState === 'complete'")
+        await until("typeof opened === 'function' && document.readyState === 'complete'")
         kinds = ["alice.epub"] + (["alice.pdf"] if "--pdf" in sys.argv else [])
         for name in kinds:
             book = base64.b64encode((DATA / name).read_bytes()).decode()
             await run(f"const f = new File([Uint8Array.from(atob('{book}'), c => c.charCodeAt(0))], '{name}');"
-                      "$('scans').value = ''; const b = await ask('open_file', f);"
-                      "await opened({ from: 'file', id: b.id, title: 'Alice', author: '', kind: b.kind });")
+                      "const b = await ask('open_file', f);"
+                      "opened({ from: 'file', id: b.id, title: 'Alice', author: '', format: b.kind.toUpperCase() });")
             for n in (1, 2, 3):
                 scan = base64.b64encode((DATA / f"left{n}.scan").read_bytes()).decode()
                 begun = time.time()
                 adb("shell", "am", "broadcast", "-n", f"{NAME}/{CODE}.PretendPen", "--es", "scan", scan)
-                await until(f"$('scans').value.trim().split('\\n').filter(Boolean).length >= {n}")
+                await until(f"work.lines.filter(l => l.text).length >= {n}")
                 print(name, "scan", n, "read after", round(time.time() - begun, 2), "s")
             print("reading took", await run("return (await ask('pen_status')).lines.map(l => l.took)"))
             await until("document.querySelector('.hit mark')?.textContent.includes('and')")
@@ -96,7 +96,12 @@ async def main():
         why = await run("try { await ask('connect_zotero', { token: 'short' }) } catch (e) { return e.message }")
         assert "isn't a Zotero key" in why, why
         await run("await ask('pen_start')")
-        print("pen:", await until("$('penSays').textContent.length > 25 && $('penSays').textContent", 40))
+        print("pen:", await until("pen.why.length > 25 && pen.why", 40))
+        # Android's Back goes back through the screens, and then leaves the app without closing it.
+        await until("at.screen === 'book'")
+        adb("shell", "input", "keyevent", "BACK")
+        await until("at.screen === 'books' && !at.depth")
+        await run("await openBook(work.book)")
     with open("phone.png", "wb") as f:
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
     if "SHOW" in os.environ:            # the screen, small enough for a log
