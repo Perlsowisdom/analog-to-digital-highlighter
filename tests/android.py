@@ -166,6 +166,8 @@ try:
         again(start, n + 1)
     print("started 12 times")
 except BaseException:
+    # Windows that Android opened anew, with what had changed as a number: android.content.pm.ActivityInfo.CONFIG_*
+    print("ANEW", "\n".join(l for l in adb("logcat", "-d", "-b", "events").splitlines() if "relaunch" in l or "wm_on_destroy" in l))
     print("CRASHES", adb("logcat", "-d", "-b", "crash"))
     print("LAST", "\n".join(l for l in adb("logcat", "-d", "-t", "1500").splitlines()
                             if re.search("highlighter|analogtodigital|chromium|cr_|WebView|lowmemory|libc |DEBUG|Zygote|ActivityManager", l)))
