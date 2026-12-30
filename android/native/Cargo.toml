@@ -1,0 +1,13 @@
+[package]
+name = "highlighter-android"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "highlighter_android"
+crate-type = ["cdylib"]
+
+[dependencies]
+highlighter = { path = "../../core" }
+jni = "0.21"

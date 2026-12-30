@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   # A version is released from Actions > Build and test > Run workflow > Publish, or by pushing its
-  # tag: v1.2.3, the same as VERSION in core/app.py.
+  # tag: v1.2.3, the same as the version in Cargo.toml.
   windows:
     runs-on: windows-latest
     timeout-minutes: 25
@@ -29,23 +29,33 @@ jobs:
       - name: Build the installer
         shell: bash
         run: |
-          python -m pip install --quiet uv onnx==1.24.0
+          rustup update stable --no-self-update
+          python -m pip install --quiet onnx==1.24.0
           command -v makensis || test -d "/c/Program Files (x86)/NSIS" || choco install nsis -y --no-progress
           export PATH="$PATH:/c/Program Files (x86)/NSIS"
           python desktop/build.py
-      - name: Install it and run the tests with the installed app
+      - name: Install it over the first version, and run the tests with the installed app
         env:
+          GH_TOKEN: ${{ github.token }}
           SHOW: body
         shell: pwsh
         run: |
-          $setup = Get-ChildItem dist/*-Setup.exe
-          Start-Process $setup -ArgumentList '/S' -Wait
+          gh release download v0.1.0 --pattern '*-Setup.exe' --dir earlier
+          foreach ($setup in (Get-ChildItem earlier/*-Setup.exe), (Get-ChildItem dist/*-Setup.exe)) {
+            Start-Process $setup -ArgumentList '/S' -Wait
+          }
           $app = "$env:LOCALAPPDATA\Programs\Analog to Digital Highlighter"
-          $env:ADH_ROOT = $app
-          & "$app\python\python.exe" -m unittest discover tests -v
+          Get-ChildItem $app | Format-Table Length, Name
+          $env:ADH_PARTS = $app
+          cargo test --release --locked --workspace --exclude highlighter-android --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE) { exit 1 }
-          & "$app\python\python.exe" tests/windows.py
+          Remove-Item Env:ADH_PARTS
+          python -m pip install --quiet keyring
+          python tests/windows.py $app
           if ($LASTEXITCODE) { exit 1 }
+          Start-Process "$app\Uninstall.exe" -ArgumentList '/S' -Wait
+          Start-Sleep 5
+          if (Test-Path $app) { Get-ChildItem $app; exit 1 }
       - uses: actions/upload-artifact@v5
         if: always()
         with:
@@ -72,9 +82,10 @@ jobs:
       - name: Build
         run: |
           python -m pip install --quiet onnx==1.24.0
-          python tools/get_model.py
+          rustup update stable --no-self-update
+          rustup target add aarch64-linux-android x86_64-linux-android
           cd android
-          gradle --quiet :app:assembleDebug -PforEmulator "-PpdfiumWheel=$(python ../tools/emulator_pdfium.py /tmp)"
+          gradle --quiet :app:assembleDebug -PforEmulator
           cp app/build/outputs/apk/debug/app-debug.apk ../emulator.apk
       - name: Build and sign the release
         env:
@@ -96,7 +107,7 @@ jobs:
           gradle --quiet :app:assembleRelease :app:bundleRelease
           rm -f "$RUNNER_TEMP/adh.keystore"
           if [ -n "$KEYSTORE" ]; then
-            version=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ../core/app.py)
+            version=$(sed -n 's/^version = "\(.*\)"/\1/p' ../Cargo.toml)
             apk="../Analog-to-Digital-Highlighter-$version.apk"
             mv app/build/outputs/apk/release/app-release.apk "$apk"
             mv app/build/outputs/bundle/release/app-release.aab "${apk%.apk}.aab"
@@ -171,14 +182,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' core/app.py)
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
           tag="v$version"
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             # Published by hand
             if gh release view "$tag"; then exit 0; fi
             test "$tag" = "$GITHUB_REF_NAME"
           elif gh release view "$tag"; then
-            echo "::error::$tag is already published. Change VERSION in core/app.py first."
+            echo "::error::$tag is already published. Change the version in Cargo.toml first."
             exit 1
           fi
           files=$(find built -name '*-Setup.exe' -o -name '*.apk')

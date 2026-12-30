@@ -40,17 +40,20 @@ Scans are read on your device. Only the highlights you send, and requests for yo
 
 | Folder | What it is |
 | --- | --- |
-| `core` | What Windows and Android share, in Python: `jbig.py` unpacks the pen's pictures, `reader.py` turns them into words, `matcher.py` finds the words in the book, `app.py` talks to Zotero, Readwise and BookFusion, and `page.html` is what you see. |
+| `core` | What Windows and Android share, in Rust: `jbig.rs` unpacks the pen's pictures, `reader.rs` turns them into words, `matcher.rs` finds the words in the book, `zotero.rs`, `readwise.rs` and `bookfusion.rs` talk to those services, `app.rs` joins it all, and `page.html` is what you see. |
 | `desktop` | The Windows app and its installer. |
-| `android` | The Android app. |
-| `tests` | Tests. They use stand-ins for the online services. |
+| `android` | The Android app: its Java part, and `native`, which joins it to the shared part. |
+| `core/tests`, `tests` | Tests. They use stand-ins for the online services. |
+| `tools` | Python scripts that fetch the ready-made parts for a build. |
 
-Build the Windows installer with `pip install onnx==1.24.0`, then `python desktop/build.py`. It needs [uv](https://docs.astral.sh/uv/) and [NSIS](https://nsis.sourceforge.io), and works on Windows and Linux.
+Building needs [Rust](https://rustup.rs), Python 3.13 and `pip install onnx==1.24.0`.
 
-Build the Android app with `pip install onnx==1.24.0`, `python tools/get_model.py`, then `gradle assembleRelease` in `android`. It needs JDK 17 or later, the Android SDK and Python 3.13. To sign it, set `ADH_KEYSTORE` and `ADH_KEYSTORE_PASSWORD`.
+Build the Windows installer with `python desktop/build.py`. It needs [NSIS](https://nsis.sourceforge.io), and works on Windows and Linux. On Linux it also needs mingw-w64 and `rustup target add x86_64-pc-windows-gnu`.
 
-To release a version, change `VERSION` in `core/app.py` and run the [Build and test](https://github.com/Perlsowisdom/analog-to-digital-highlighter/actions/workflows/build.yml) workflow with Publish ticked, or push a tag with the same number, such as `v1.2.3`. GitHub then builds, tests, signs and publishes it.
+Build the Android app with `rustup target add aarch64-linux-android`, then `gradle assembleRelease` in `android`. It needs JDK 17 or later, and the Android SDK and NDK. To sign it, set `ADH_KEYSTORE` and `ADH_KEYSTORE_PASSWORD`.
 
-Run the tests with `pip install -r requirements-desktop.txt` and `python -m unittest discover tests`.
+To release a version, change the version in `Cargo.toml` and run the [Build and test](https://github.com/Perlsowisdom/analog-to-digital-highlighter/actions/workflows/build.yml) workflow with Publish ticked, or push a tag with the same number, such as `v1.2.3`. GitHub then builds, tests, signs and publishes it.
+
+Run the tests with `python tools/get_model.py`, `python tools/get_parts.py linux` (or `windows`), and `cargo test --release -p highlighter`.
 
 This project isn't connected with Scanmarker, Zotero, Readwise or BookFusion. See the [privacy policy](PRIVACY.md), and [THIRD-PARTY.md](THIRD-PARTY.md) for the software it includes.

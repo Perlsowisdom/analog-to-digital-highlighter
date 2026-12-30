@@ -136,6 +136,8 @@ fn serve(app: &App, key: &str, stream: TcpStream) -> std::io::Result<()> {
         return reply(404, JSON, error("Not found").as_bytes());
     }
     if !ours || !same(&asked.token, key) {
+        // Closing with something unread can lose the answer.
+        std::io::copy(&mut from.take(asked.size.min(1 << 20)), &mut std::io::sink())?;
         return reply(403, JSON, error("Close the app and open it again.").as_bytes());
     }
     if asked.size > BIGGEST {

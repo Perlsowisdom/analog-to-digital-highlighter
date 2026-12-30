@@ -69,7 +69,7 @@ async def main():
                 if value:
                     return value
                 await asyncio.sleep(0.2)
-            print(adb("logcat", "-d", "-t", "150", "python.stderr:V", "highlighter:V", "AndroidRuntime:E", "*:S"))
+            print(adb("logcat", "-d", "-t", "150", "highlighter:V", "AndroidRuntime:E", "*:S"))
             sys.exit(f"Waited in vain for {code}. Page: {await run('return document.body.innerText')}")
 
         await until("typeof opened === 'function' && document.readyState === 'complete'")
@@ -110,8 +110,8 @@ async def main():
         small = io.BytesIO()
         Image.open("phone.png").convert("RGB").resize((540, 1170)).save(small, "JPEG", quality=60)
         print("SCREEN " + base64.b64encode(small.getvalue()).decode())
-    errors = adb("logcat", "-d", "python.stderr:V", "AndroidRuntime:E", "*:S")
-    assert "Traceback" not in errors and "FATAL" not in errors, errors
+    errors = adb("logcat", "-d", "highlighter:V", "AndroidRuntime:E", "DEBUG:V", "libc:F", "*:S")
+    assert not re.search("Crash|FATAL|Fatal signal| E highlighter", errors), errors
     print("ok")
 
 

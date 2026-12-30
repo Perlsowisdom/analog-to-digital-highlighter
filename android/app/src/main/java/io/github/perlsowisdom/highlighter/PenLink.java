@@ -22,8 +22,6 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.ParcelUuid;
 
-import com.chaquo.python.PyObject;
-
 import java.util.List;
 import java.util.UUID;
 
@@ -34,20 +32,15 @@ public class PenLink {
     private static final long LOOK_FOR = 12_000, TRY_AGAIN = 3_000, CONNECT_WITHIN = 20_000;
 
     private final Context context;
-    private final PyObject pen;             // take(bytes) and tell(state, why)
-    private final UUID service, fromPen;
-    private final String notFound;
     private final Handler thread;
+    private UUID service, fromPen;
+    private String notFound;
     private boolean wanted;
     private BluetoothLeScanner scanner;
     private BluetoothGatt connection;
 
-    public PenLink(Context context, PyObject pen, String service, String fromPen, String notFound) {
+    public PenLink(Context context) {
         this.context = context;
-        this.pen = pen;
-        this.service = UUID.fromString(service);
-        this.fromPen = UUID.fromString(fromPen);
-        this.notFound = notFound;
         HandlerThread own = new HandlerThread("pen");
         own.start();
         thread = new Handler(own.getLooper());
@@ -65,13 +58,18 @@ public class PenLink {
         return true;
     }
 
-    public void start() {
+    /** Rust calls this. notFound says what to do while there is no pen. */
+    public void start(String service, String fromPen, String notFound) {
         thread.post(() -> {
+            this.service = UUID.fromString(service);
+            this.fromPen = UUID.fromString(fromPen);
+            this.notFound = notFound;
             wanted = true;
             look();
         });
     }
 
+    /** Rust calls this. */
     public void stop() {
         thread.post(() -> {
             wanted = false;
@@ -80,7 +78,7 @@ public class PenLink {
     }
 
     private void tell(String state, String why) {
-        if (wanted) pen.callAttr("tell", state, why);
+        if (wanted) Core.tell(state, why);
     }
 
     private void letGo() {
@@ -190,7 +188,7 @@ public class PenLink {
         }
 
         @Override public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic c) {
-            if (gatt == connection && fromPen.equals(c.getUuid())) pen.callAttr("take", (Object) c.getValue());
+            if (gatt == connection && fromPen.equals(c.getUuid())) Core.take(c.getValue());
         }
     };
 }

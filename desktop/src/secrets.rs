@@ -104,3 +104,20 @@ pub fn forget(name: &str) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn keeps_several_and_forgets_one() {
+        super::keep("test one", "sign-in “1”");
+        super::keep("test two", "2");
+        super::keep("test one", "3");
+        assert_eq!(super::get("test one").as_deref(), Some("3"));
+        assert_eq!(super::get("test two").as_deref(), Some("2"));
+        super::forget("test one");
+        assert_eq!(super::get("test one"), None);
+        assert_eq!(super::get("test two").as_deref(), Some("2"));
+        super::forget("test two");
+        assert_eq!(super::get("test two"), None);
+    }
+}

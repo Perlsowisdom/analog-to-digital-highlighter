@@ -1,0 +1,146 @@
+{
+ "posts": {
+  "computer": [
+   [
+    "/api/user/auth/device",
+    {
+     "client_id": "koreader"
+    }
+   ],
+   [
+    "/api/user/auth/token",
+    {
+     "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+     "client_id": "koreader",
+     "device_code": "d"
+    }
+   ],
+   [
+    "/api/local/authorize",
+    {
+     "appName": "Analog to Digital Highlighter"
+    }
+   ],
+   [
+    "/api/users/0/items",
+    [
+     {
+      "itemType": "annotation",
+      "parentItem": "EPUB0001",
+      "annotationType": "highlight",
+      "annotationText": "twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and",
+      "annotationComment": "a note",
+      "annotationColor": "#ffd400",
+      "tags": [],
+      "annotationPageLabel": "",
+      "annotationSortIndex": "00000|00000113",
+      "annotationPosition": "{\"type\":\"FragmentSelector\",\"conformsTo\":\"http://www.idpf.org/epub/linking/cfi/epub-cfi.html\",\"value\":\"epubcfi(/6/2!/4/2,/1:113,/1:223)\"}"
+     }
+    ]
+   ],
+   [
+    "/api/v2/highlights/",
+    {
+     "highlights": [
+      {
+       "text": "twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and",
+       "title": "Alice",
+       "category": "books",
+       "source_type": "scan_to_ebook",
+       "note": "a note",
+       "location": 149076,
+       "location_type": "order"
+      }
+     ]
+    }
+   ],
+   [
+    "/api/user/books/77/download",
+    {}
+   ],
+   [
+    "/api/user/highlights",
+    {
+     "book_id": 77,
+     "color": "#ffd400",
+     "quote_text": "twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and",
+     "chapter_index": 0,
+     "position_percentage": 14.9077,
+     "start_offset": 113,
+     "end_offset": 223,
+     "note": "a note"
+    }
+   ]
+  ],
+  "phone": [
+   [
+    "/api/user/auth/device",
+    {
+     "client_id": "koreader"
+    }
+   ],
+   [
+    "/api/user/auth/token",
+    {
+     "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+     "client_id": "koreader",
+     "device_code": "d"
+    }
+   ],
+   [
+    "/users/5/items",
+    [
+     {
+      "itemType": "annotation",
+      "parentItem": "EPUB0001",
+      "annotationType": "highlight",
+      "annotationText": "twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and",
+      "annotationComment": "a note",
+      "annotationColor": "#ffd400",
+      "tags": [],
+      "annotationPageLabel": "",
+      "annotationSortIndex": "00000|00000113",
+      "annotationPosition": "{\"type\":\"FragmentSelector\",\"conformsTo\":\"http://www.idpf.org/epub/linking/cfi/epub-cfi.html\",\"value\":\"epubcfi(/6/2!/4/2,/1:113,/1:223)\"}"
+     }
+    ]
+   ],
+   [
+    "/api/v2/highlights/",
+    {
+     "highlights": [
+      {
+       "text": "twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and",
+       "title": "Alice",
+       "category": "books",
+       "source_type": "scan_to_ebook",
+       "note": "a note",
+       "location": 149076,
+       "location_type": "order"
+      }
+     ]
+    }
+   ],
+   [
+    "/api/user/books/77/download",
+    {}
+   ],
+   [
+    "/api/user/highlights",
+    {
+     "book_id": 77,
+     "color": "#ffd400",
+     "quote_text": "twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and",
+     "chapter_index": 0,
+     "position_percentage": 14.9077,
+     "start_offset": 113,
+     "end_offset": 223,
+     "note": "a note"
+    }
+   ]
+  ]
+ },
+ "kept": [
+  "bookfusion:77:5ac7653b3a54133da991",
+  "readwise:Alice:2489a5f39ce194889dc2"
+ ]
+}
