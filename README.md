@@ -1,8 +1,8 @@
 # Analog to Digital Highlighter
 
-Scan a line in a paper book with a Scanmarker Air pen, and the same words are highlighted in your ebook: in Zotero, Readwise and BookFusion.
+Scan a line in a paper book with a scanning pen, and the same words are highlighted in your ebook: in Zotero, Readwise and BookFusion.
 
-The app connects to the pen itself, reads the scan on your own device and finds the words in the book. It works on Windows and Android.
+The app connects to a Scanmarker Air itself and reads its scans on your own device. It also takes the text of [other pens](#pens). It works on Windows and Android.
 
 ## Get it
 
@@ -11,13 +11,24 @@ Download the newest version from the [releases page](https://github.com/Perlsowi
 ## Use
 
 1. Open the app and choose the book: from Zotero, from BookFusion, or a file (EPUB or PDF).
-2. Turn the pen on, close Scanmarker's own app everywhere, and press **Connect pen**. The pen talks to one device at a time. After the first time, the app connects by itself when it opens.
-3. Under **Settings**, choose the hand you scan with. Left goes from right to left, right goes from left to right.
-4. Scan line by line. Each highlight shows up as a card, and lines that follow each other in the book become one highlight.
-5. A card marked **In 3 places**, **Rough match** or **Not found** needs a look from you. The rest is ready.
-6. Press **Send** and choose the apps. The app remembers your choice for each book.
+2. Under **Settings**, choose your kind of pen. The next two steps are for a Scanmarker Air.
+3. Turn the pen on, close Scanmarker's own app everywhere, and press **Connect pen**. The pen talks to one device at a time. After the first time, the app connects by itself when it opens.
+4. Under **Settings**, choose the hand you scan with. Left goes from right to left, right goes from left to right.
+5. Scan line by line. Each highlight shows up as a card, and lines that follow each other in the book become one highlight.
+6. A card marked **In 3 places**, **Rough match** or **Not found** needs a look from you. The rest is ready.
+7. Press **Send** and choose the apps. The app remembers your choice for each book.
 
 A highlight uses the ebook's own words, so misread letters don't end up in your notes. Sending twice doesn't add it twice.
+
+### Pens
+
+| Choose | For | How it works |
+| --- | --- | --- |
+| **Scanmarker Air** | The newer kind of Scanmarker Air | The app connects to the pen over Bluetooth. |
+| **A pen that types** | Pens that type what they scan at the cursor, such as the C-Pen ReaderPen, LingoPen and DictionaryPen in their keyboard mode, or a C-Pen Connect through C-Pen's own app | Keep the app in front and scan. A line ends with Enter, or when nothing comes for a second. |
+| **A pen that saves text files** | Pens that save scans as `.txt`, such as the C-Pen ReaderPen (Scan to File), Scanmarker Pro and Pal, and IRISPen Reader 8 | Connect the pen with its cable and open its text file in the app. Opening the same file again adds only what is new, as long as the app stays open. |
+
+Only the Scanmarker Air's scans have been tested with recordings of a real pen. The other two ways follow what the makers' manuals say. Pens that write in ink, and pens whose text stays in their own app, don't work.
 
 ### Connecting the apps
 
@@ -30,7 +41,7 @@ A highlight uses the ebook's own words, so misread letters don't end up in your 
 
 - Books with DRM and PDFs that are only page images can't be read. Run text recognition on image PDFs first.
 - BookFusion highlights work for EPUBs, not PDFs.
-- The newer kind of Scanmarker Air is supported. The older kind sends its pictures differently.
+- The older kind of Scanmarker Air sends its pictures differently, so the app can't read them.
 
 ## Privacy
 

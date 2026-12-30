@@ -81,9 +81,11 @@ public class MainActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> answer, FileChooserParams how) {
                 if (chosen != null) chosen.onReceiveValue(null);
                 chosen = answer;
+                boolean text = java.util.Arrays.asList(how.getAcceptTypes()).contains("text/plain");
                 Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                        .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/epub+zip", "application/pdf",
-                                "application/octet-stream"});
+                        .putExtra(Intent.EXTRA_MIME_TYPES, text
+                                ? new String[]{"text/plain", "application/octet-stream"}
+                                : new String[]{"application/epub+zip", "application/pdf", "application/octet-stream"});
                 try {
                     startActivityForResult(pick, FILE);
                 } catch (ActivityNotFoundException e) {
@@ -109,6 +111,7 @@ public class MainActivity extends Activity {
         });
         frame.addView(web);
         setContentView(frame);
+        web.requestFocus();             // for a pen that types
         web.loadUrl(address);
     }
 
