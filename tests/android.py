@@ -118,6 +118,18 @@ async def main():
     print("page: ok")
 
 
+def settle():
+    """Waits until a freshly booted emulator has set itself up. Meanwhile it changes system packages and restarts
+    Play services, and then Android closes other apps' windows and opens them anew."""
+    begun = time.time()
+    while time.time() < begun + 180 * SLOW:
+        adb("logcat", "-c")
+        time.sleep(15)
+        if not re.search(r"\(adj -?\d+\): change |Process com\.google\.android\.gms\S* .*has died", adb("logcat", "-d")):
+            break
+    print("emulator settled after", round(time.time() - begun), "s")
+
+
 def taken_down() -> bool:
     """Whether Android ended the app because Google Play services stopped. WebView uses its fonts, so that ends every
     app with a page in it. In a fresh emulator Play services restarts now and then. Any other end is the app's own."""
@@ -147,6 +159,7 @@ def start(n: int):
     assert NAME not in crashes, "Something crashed."
 
 
+settle()
 try:
     again(lambda: asyncio.run(main()))
     for n in range(12):
