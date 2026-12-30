@@ -38,6 +38,8 @@ p { margin:6px 0 }
 #taps { max-height:264px; overflow:auto; border:1px solid var(--line); border-radius:6px; background:var(--paper) }
 #taps button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:11px 10px }
 #taps button[aria-pressed=true] { background:var(--mark) }
+#update { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--go); border-radius:8px; padding:12px 16px; margin:0 0 16px }
+#update a { color:var(--go); font-weight:600 }
 .phone #pick { display:none }
 .phone main { padding:14px 12px 60px }
 .phone section { padding:14px }
@@ -47,6 +49,7 @@ p { margin:6px 0 }
 <body>
 <main>
 <h1><img src="/icon.png" alt="" width="36" height="36">Analog to Digital Highlighter</h1>
+<p id="update" hidden></p>
 
 <section>
   <h2>Book</h2>
@@ -337,6 +340,11 @@ $('send').onclick = async () => {
   count();
 };
 
+ask('update').then(u => {
+  if (!u.version) return;
+  $('update').append(`Version ${u.version} is out. `, el('a', { href: u.link, target: '_blank', rel: 'noopener', textContent: 'Download it' }), phone ? ' and open the file to install it.' : ', close the app and open the file to install it.');
+  $('update').hidden = false;
+}).catch(() => {});
 (localStorage.getItem('pen') ? ask('pen_start').catch(() => {}) : Promise.resolve()).then(penLook); showBooks(); showApps().catch(e => say('bookSays', e.message, 'error'));
 </script>
 </body>

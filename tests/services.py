@@ -12,6 +12,7 @@ class Services:
     def __init__(self, book: bytes, path: str):
         self.annotations: list[dict] = []
         self.leaks: list[str] = []          # sign-ins that reached a place they shouldn't
+        self.release: dict = {}
         outer = self
         attachment = {"key": "EPUB0001", "data": {"key": "EPUB0001", "parentItem": "BOOK0001", "title": "file",
                                                   "contentType": "application/epub+zip"}}
@@ -58,6 +59,8 @@ class Services:
                         outer.annotations.extend(body)
                         return self.out(200, {"successful": {str(i): a for i, a in enumerate(body)}, "failed": {}})
                     return self.out(200, [attachment if "itemType=attachment" in path else parent], {"Total-Results": "1"})
+                if path.endswith("/releases/latest"):
+                    return self.out(200, outer.release)
                 # Readwise
                 if path == "/api/v2/auth/":
                     return self.out(204 if self.headers.get("Authorization") == f"Token {KEY}" else 401, b"")

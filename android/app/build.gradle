@@ -3,6 +3,9 @@ plugins {
     id 'com.chaquo.python'
 }
 
+// The version is the one in core/app.py. 1.2.3 becomes 10203.
+def version = (file('../../core/app.py').text =~ /VERSION = "(\d+)\.(\d+)\.(\d+)"/)[0]
+
 // For trying the app in an emulator: gradle assembleDebug -PforEmulator
 def abis = project.hasProperty('forEmulator') ? ['x86_64'] : ['arm64-v8a']
 
@@ -13,8 +16,8 @@ android {
         applicationId 'io.github.perlsowisdom.highlighter'
         minSdk 26
         targetSdk 36
-        versionCode 1
-        versionName '1.0.0'
+        versionCode version[1].toInteger() * 10000 + version[2].toInteger() * 100 + version[3].toInteger()
+        versionName "${version[1]}.${version[2]}.${version[3]}"
         ndk { abiFilters(*abis) }
     }
     // The key that signs a release stays outside the code.

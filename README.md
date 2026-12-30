@@ -4,6 +4,10 @@ Scan a line in a paper book with a Scanmarker Air pen, and the same words are hi
 
 The app connects to the pen itself, reads the scan on your own device and finds the words in the book. It works on Windows and Android.
 
+## Get it
+
+Download the newest version from the [releases page](https://github.com/Perlsowisdom/analog-to-digital-highlighter/releases): the `Setup.exe` for Windows, or the `.apk` for Android 8 or later. The app tells you when there is a new version.
+
 ## Use
 
 1. Open the app and choose the book: from Zotero, from BookFusion, or a file (EPUB or PDF).
@@ -29,7 +33,7 @@ A highlight uses the ebook's own words, so misread letters don't end up in your 
 
 ## Privacy
 
-Scans are read on your device. Only the highlights you send, and requests for your own books, go to Zotero, Readwise and BookFusion. Sign-ins are kept in Windows Credential Manager, or encrypted with Android's key store. The app's page is served to the device itself only, and only to the app's own window.
+Scans are read on your device. Only the highlights you send, and requests for your own books, go to Zotero, Readwise and BookFusion. When it opens, the app also asks GitHub for the number of the newest version. Sign-ins are kept in Windows Credential Manager, or encrypted with Android's key store. The app's page is served to the device itself only, and only to the app's own window.
 
 ## The code
 
@@ -43,6 +47,8 @@ Scans are read on your device. Only the highlights you send, and requests for yo
 Build the Windows installer with `python desktop/build.py`. It needs [uv](https://docs.astral.sh/uv/) and [NSIS](https://nsis.sourceforge.io), and works on Windows and Linux.
 
 Build the Android app with `python tools/get_model.py`, then `gradle assembleRelease` in `android`. It needs JDK 17 or later, the Android SDK and Python 3.13. To sign it, set `ADH_KEYSTORE` and `ADH_KEYSTORE_PASSWORD`.
+
+To release a version, change `VERSION` in `core/app.py` and push a tag with the same number, such as `v1.2.3`. GitHub then builds, tests, signs and publishes it.
 
 Run the tests with `pip install -r requirements-desktop.txt` and `python -m unittest discover tests`.
 

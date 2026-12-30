@@ -26,12 +26,14 @@ import matcher
 import pen
 
 NAME = "Analog to Digital Highlighter"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 HERE = Path(__file__).resolve().parent
 ZOTERO = "http://127.0.0.1:23119"
 ZOTERO_ONLINE = "https://api.zotero.org"
 READWISE = "https://readwise.io"
 BOOKFUSION = "https://www.bookfusion.com"
+GITHUB = "https://api.github.com"
+REPO = "Perlsowisdom/analog-to-digital-highlighter"
 COLOR = "#ffd400"
 SOURCE = "scan_to_ebook"        # the app's first name, kept so that Readwise adds to the same books
 
@@ -560,6 +562,31 @@ class BookFusion:
         return rows
 
 
+# ---- new versions ----
+
+def newer(theirs: str, ours: str) -> bool:
+    numbers = [re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", v) for v in (theirs, ours)]
+    return all(numbers) and tuple(map(int, numbers[0].groups())) > tuple(map(int, numbers[1].groups()))
+
+
+def latest(kind: str) -> dict:
+    """The newest version on GitHub, if it is newer than this one. Nothing about the person is sent."""
+    try:
+        status, _, data = request("GET", f"{GITHUB}/repos/{REPO}/releases/latest",
+                                  {"Accept": "application/vnd.github+json"}, timeout=10)
+        if status != 200:
+            return {}
+        got = json.loads(data)
+        if not newer(got["tag_name"], VERSION):
+            return {}
+        ending = ".apk" if kind == "phone" else "-Setup.exe"
+        links = [a["browser_download_url"] for a in got["assets"] if a["name"].endswith(ending)]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}                       # offline: there is always a next time
+    ours = f"https://github.com/{REPO}/releases/"
+    return {"version": got["tag_name"].removeprefix("v"), "link": links[0]} if links and links[0].startswith(ours) else {}
+
+
 # ---- the page's requests ----
 
 class App:
@@ -599,6 +626,9 @@ class App:
     def status(self, _):
         return {"zotero": self.zotero.ready(), "readwise": {"ready": bool(self.device.secret("readwise"))},
                 "bookfusion": {"ready": bool(self.device.secret("bookfusion"))}}
+
+    def update(self, _):
+        return latest(self.device.kind)
 
     def books(self, q):
         where = q["from"]
@@ -688,7 +718,7 @@ class App:
         return {}
 
 
-ACTIONS = {"status", "books", "open_from", "match", "send", "connect_readwise", "connect_zotero", "connect_bookfusion",
+ACTIONS = {"status", "update", "books", "open_from", "match", "send", "connect_readwise", "connect_zotero", "connect_bookfusion",
            "poll_bookfusion", "disconnect", "pen_status", "pen_start", "pen_stop", "pen_hand", "pen_recording"}
 
 

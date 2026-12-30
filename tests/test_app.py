@@ -124,7 +124,7 @@ class Books(unittest.TestCase):
 class WholePath(unittest.TestCase):
     def setUp(self):
         self.services = services.Services((DATA / "alice.epub").read_bytes(), str(DATA / "alice.epub"))
-        for name in ("ZOTERO", "ZOTERO_ONLINE", "READWISE", "BOOKFUSION"):
+        for name in ("ZOTERO", "ZOTERO_ONLINE", "READWISE", "BOOKFUSION", "GITHUB"):
             setattr(app, name, self.services.address)
         self.addCleanup(self.services.close)
 
@@ -165,6 +165,24 @@ class WholePath(unittest.TestCase):
 
     def test_phone(self):
         self.run_through("phone")
+
+
+    def test_new_version(self):
+        at = f"https://github.com/{app.REPO}/releases/download/v99.0.0/"
+        files = [{"name": n, "browser_download_url": at + n} for n in ("A-99.0.0-Setup.exe", "A-99.0.0.apk")]
+        for kind, file in (("computer", files[0]), ("phone", files[1])):
+            app_ = Running(kind)
+            self.addCleanup(app_.close)
+            self.services.release = {"tag_name": "v99.0.0", "assets": files}
+            self.assertEqual(app_.ask("update"), {"version": "99.0.0", "link": file["browser_download_url"]})
+            self.services.release = {"tag_name": "v" + app.VERSION, "assets": files}
+            self.assertEqual(app_.ask("update"), {})
+            elsewhere = [{**f, "browser_download_url": "https://elsewhere.example/" + f["name"]} for f in files]
+            self.services.release = {"tag_name": "v99.0.0", "assets": elsewhere}
+            self.assertEqual(app_.ask("update"), {})
+            self.services.release = {}
+            self.assertEqual(app_.ask("update"), {})
+        self.assertTrue(app.newer("v1.10.0", "1.9.9"))
 
 
 class Closed(unittest.TestCase):
