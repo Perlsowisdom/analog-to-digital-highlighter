@@ -79,6 +79,28 @@ impl Readwise {
         Ok(out)
     }
 
+    fn renote(&self, path: &str, body: Value) -> Result<&'static str, Problem> {
+        let answer = self.call("PATCH", path, Some(&body))?;
+        if answer.status == 200 {
+            return Ok("noted");
+        }
+        crate::log::note(&format!("Readwise refused a note: {} {}", answer.status, answer.said()));
+        Ok("failed")
+    }
+
+    /// The address of a highlight in the list: the one of these numbers that has these words.
+    fn listed(&self, ids: &Value, quote: &str) -> Result<Option<String>, Problem> {
+        let words = crate::text::fold_text(&cut(quote, 8191));
+        for id in ids.as_array().into_iter().flatten().filter_map(Value::as_u64) {
+            let path = format!("/api/v2/highlights/{id}/");
+            let answer = self.call("GET", &path, None)?;
+            if answer.status == 200 && crate::text::fold_text(&string(&answer.json()?["text"])) == words {
+                return Ok(Some(path));
+            }
+        }
+        Ok(None)
+    }
+
     /// Highlights on the page of a book in Readwise Reader. They reach Readwise from there.
     pub fn in_reader(&self, book_id: &str, items: &[Item], sent: &Sent) -> Result<Rows, Problem> {
         let answer = self.call("GET", &format!("/api/v3/list/?id={}&withHtmlContent=true", quoted(book_id)), None)?;
@@ -102,7 +124,12 @@ impl Readwise {
             };
             let key = Sent::key("reader", book_id, &format!("{}-{}", span.start, span.end));
             if sent.has(&key) {
-                rows.push(("already", quote));
+                let result = match (&item.was, sent.id(&key).as_str()) {
+                    (None, _) => "already",
+                    (_, None) => "failed",
+                    (_, Some(id)) => self.renote(&format!("/api/v3/update/{}/", quoted(id)), json!({"notes": item.note}))?,
+                };
+                rows.push((result, quote));
                 continue;
             }
             let exact: String = book.sections[span.section].raw[span.start..span.end].iter().collect();
@@ -134,11 +161,18 @@ impl Readwise {
     /// Highlights in the Readwise list, in the book's order, with the page for a PDF.
     pub fn in_list(&self, title: &str, author: &str, book: &Book, items: &[Item], sent: &Sent) -> Result<Rows, Problem> {
         let (mut rows, mut new, mut keys) = (Rows::new(), Vec::new(), Vec::new());
-        for Item { quote, near, note } in items {
+        for Item { quote, near, note, was } in items {
             let place = format!("{}{:?}", crate::text::fold_text(quote), crate::round(*near, 3));
             let key = Sent::key("readwise", title, &place);
             if sent.has(&key) {
-                rows.push(("already", quote.clone()));
+                let result = match was {
+                    None => "already",
+                    Some(_) => match self.listed(&sent.id(&key), quote)? {
+                        Some(path) => self.renote(&path, json!({"note": note}))?,
+                        None => "failed",
+                    },
+                };
+                rows.push((result, quote.clone()));
                 continue;
             }
             let mut row = json!({"text": cut(quote, 8191), "title": cut(title, 511), "category": "books",
@@ -166,8 +200,13 @@ impl Readwise {
             if answer.status != 200 {
                 return Err(problem(format!("Readwise refused the highlights ({}: {})", answer.status, answer.said())));
             }
+            // Readwise doesn't say which number is which highlight's, so each keeps them all.
+            let ids: Value = answer.json().map_or(Value::Null, |a| {
+                let books = a.as_array().into_iter().flatten();
+                books.flat_map(|b| b["modified_highlights"].as_array().into_iter().flatten()).cloned().collect()
+            });
             for (key, row) in keys.iter().zip(&new) {
-                sent.add(key, Value::Null, &string(&row["text"]));
+                sent.add(key, ids.clone(), &string(&row["text"]));
             }
         }
         Ok(rows)

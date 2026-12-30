@@ -17,6 +17,10 @@ const GOOD: f64 = 0.84;
 /// At or above: shown for a yes or no.
 const POSSIBLE: f64 = 0.66;
 const MIN_LETTERS: usize = 8;
+/// For sending without a look: so much is right, and no other place comes this close.
+const SURE: f64 = 0.9;
+const SURE_AHEAD: f64 = 0.25;
+const SURE_LETTERS: usize = 20;
 const CHUNK_WORDS: usize = 8;
 
 /// A chapter file of an EPUB, or a page of a PDF.
@@ -243,6 +247,30 @@ impl Book {
                 return Some(at);
             }
         })
+    }
+
+    /// Whether a scan can only be this stretch of the stream, even if the pen misread some letters of it.
+    /// The highlight takes the book's words, so what counts is the place, and where it begins and ends.
+    fn certain(&self, scan: &str, start: usize, end: usize) -> bool {
+        let q: Vec<char> = fold_text(scan).chars().collect();
+        let here = &self.letters[start..end];
+        if q.len() < SURE_LETTERS {
+            return false;
+        }
+        if q == here {
+            return self.exact(&q).take(2).count() == 1;
+        }
+        if !here.starts_with(&q[..3]) || !here.ends_with(&q[q.len() - 3..]) {
+            return false;
+        }
+        // The beginning of a long scan tells as much as all of it.
+        let part = &q[..q.len().min(400)];
+        let text = &here[..here.len().min(part.len() + part.len() / 8)];
+        let score = 1.0 - align(part, text).0 as f64 / part.len() as f64;
+        let whole = q.len().abs_diff(here.len()) * 10 <= q.len();
+        let rival = self.candidates(&part.iter().collect::<String>());
+        let rival = rival.iter().filter(|c| c.start >= end || c.end <= start).map(|c| c.score).fold(0.0, f64::max);
+        whole && score >= SURE && rival <= score - SURE_AHEAD
     }
 
     /// Likely starts, by how many short runs of letters line up.
@@ -545,12 +573,20 @@ fn join(book: &Book, pieces: Vec<Piece>) -> Vec<Value> {
     }
     out.extend(current.take().map(Row::Found));
     give_up(&mut out, &mut lost);
+    // A line of which another part went elsewhere, or nowhere, has more to it than its highlight shows.
+    let mut seen: HashMap<usize, usize> = HashMap::new();
+    for Row::Found(Found { lines, .. }) | Row::Missing { lines, .. } in &out {
+        lines.iter().for_each(|&l| *seen.entry(l).or_default() += 1);
+    }
     out.into_iter()
         .flat_map(|row| match row {
             Row::Missing { scan, lines, .. } => {
                 vec![json!({"status": "missing", "scan": tidy_trim(scan.chars()), "lines": lines, "places": []})]
             }
-            Row::Found(found) => split(book, &found).into_iter().map(|part| describe(book, &found, part)).collect(),
+            Row::Found(found) => {
+                let whole = found.lines.iter().all(|l| seen[l] == 1);
+                split(book, &found).into_iter().map(|part| describe(book, &found, part, whole)).collect()
+            }
         })
         .collect()
 }
@@ -632,7 +668,7 @@ fn prefix(q: &[char], text: &[char]) -> (u32, usize) {
     (row[end], end)
 }
 
-fn describe(book: &Book, r: &Found, (start, end, given): (usize, usize, Option<f64>)) -> Value {
+fn describe(book: &Book, r: &Found, (start, end, given): (usize, usize, Option<f64>), whole: bool) -> Value {
     let scan = tidy_trim(r.scan.chars());
     let spans: Vec<Span> = if r.unsure {
         r.options.iter().map(|&o| book.span(o)).collect()
@@ -648,6 +684,8 @@ fn describe(book: &Book, r: &Found, (start, end, given): (usize, usize, Option<f
         });
         vec![book.span(Place { score, start, end })]
     };
+    // Certain is what can be sent without a look.
+    let certain = whole && !r.unsure && spans[0].score >= SURE && book.certain(&scan, r.start, r.end);
     let status = if r.unsure || spans[0].score < GOOD { "review" } else { "found" };
     let places: Vec<Value> = spans
         .iter()
@@ -657,5 +695,5 @@ fn describe(book: &Book, r: &Found, (start, end, given): (usize, usize, Option<f
                    "before": before, "after": after, "label": book.label(s), "near": book.fraction(s.section, s.start)})
         })
         .collect();
-    json!({"status": status, "scan": scan, "lines": r.lines, "places": places})
+    json!({"status": status, "certain": certain, "scan": scan, "lines": r.lines, "places": places})
 }

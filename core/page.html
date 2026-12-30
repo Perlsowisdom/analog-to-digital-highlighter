@@ -114,6 +114,7 @@ label.field { display:grid; gap:4px; font-weight:600 }
 #send-bar .icon { width:var(--big); height:var(--big) }
 
 /* Highlights */
+#typed { padding:8px 16px 0 } #typed textarea { min-height:var(--big); height:var(--big); resize:none }
 #hits { display:grid; gap:12px; margin-top:12px }
 .hit { background:var(--panel); border-radius:16px; padding:4px 16px 12px }
 .hit .head { min-height:var(--tap) }
@@ -135,7 +136,8 @@ dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outli
 .choice { display:flex; gap:12px; padding:12px 16px; border-radius:16px; background:var(--panel); cursor:pointer }
 .choice:has(:checked) { background:var(--soft) }
 .choice:has(:checked) .soft,.choice:has(:checked) .words { color:var(--fg) }
-.choice input { width:20px; height:20px; margin:2px 0 0; flex:none; accent-color:var(--accent) }
+.item.pen { cursor:pointer } .item.pen + .item.pen { border-top:1px solid var(--line) }
+.choice input,.item.pen input { width:20px; height:20px; margin:2px 0 0; flex:none; accent-color:var(--accent) }
 .round { width:32px; height:32px; border-radius:50%; display:grid; place-items:center; flex:none; background:var(--well) }
 .round svg { width:18px; height:18px }
 .round.good { background:var(--ok-bg) } .round.warn { background:var(--warn-bg); color:var(--warn) }
@@ -161,6 +163,7 @@ dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outli
   #settings .bar { padding:20px 24px 8px }
   #hits,#settings .scroll > * { max-width:46rem; width:100% }
   .note-bar { margin:0 32px; border-radius:12px }
+  #typed { padding:0 32px } #typed textarea { max-width:46rem }
   #send-bar { padding:12px 32px 16px }
   #send-bar .main { flex:none; min-width:240px }
   dialog { margin:auto; width:480px; padding:24px; border-radius:24px }
@@ -196,6 +199,7 @@ dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outli
     <button class="icon gear" data-go="settings" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
   </div>
   <div class="note-bar" id="trouble" role="alert" hidden></div>
+  <div id="typed" hidden><textarea id="line" rows="1" placeholder="Your pen's text comes in here" aria-label="Text from your pen" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></div>
   <div class="empty" id="empty"></div>
   <div class="scroll" id="list" hidden><p id="count" class="small soft" role="status"></p><div id="hits"></div></div>
   <div id="send-bar" hidden><button class="button main" id="send"></button><button class="icon well" id="type" aria-label="Type a line"><svg><use href="#i-keys"/></svg></button></div>
@@ -206,6 +210,7 @@ dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outli
   <div class="scroll" id="options"></div>
 </section>
 
+<input type="file" id="scans" accept=".txt,text/plain" hidden>
 <dialog id="sheet"></dialog>
 <div id="toast" role="status" hidden></div>
 
@@ -228,7 +233,10 @@ dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outli
 <script>
 const phone = '{{DEVICE}}' === 'phone', version = '{{VERSION}}';
 const $ = id => document.getElementById(id);
-const names = { zotero: 'Zotero', readwise: 'Readwise', bookfusion: 'BookFusion' }, apps = Object.keys(names);
+const names = { zotero: 'Zotero', readwise: 'Readwise', bookfusion: 'BookFusion', calibre: 'calibre' }, apps = Object.keys(names).filter(a => a !== 'calibre' || !phone);
+const sources = apps.filter(a => a !== 'readwise');
+// On this computer, through the program itself: there is nothing to sign in to.
+const here = app => app === 'calibre' || app === 'zotero' && !phone;
 const many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // ---- building the page ----
@@ -330,7 +338,7 @@ function toast(text, label, act) {
 // ---- books ----
 
 const lists = {}, loading = {}, ready = {};
-let source = store.get('source') === 'bookfusion' ? 'bookfusion' : 'zotero';
+let source = sources.includes(store.get('source')) ? store.get('source') : 'zotero';
 let opening = null, trouble = null;     // the book being opened, and the one that didn't open: { key, why }
 const plain = s => (s || '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const keyOf = b => b.from + ':' + b.id;
@@ -358,7 +366,7 @@ function showLast() {
   $('waiting').textContent = `${many(waiting.length, 'line')} scanned. Choose the book.`;
 }
 async function showBooks(again) {
-  fill($('sources'), ['zotero', 'bookfusion'].map(s => el('button', { type: 'button', ariaPressed: String(s === source), 'data-k': s,
+  fill($('sources'), sources.map(s => el('button', { type: 'button', ariaPressed: String(s === source), 'data-k': s,
     onclick: () => { source = s; store.set('source', s); showBooks(); } }, icon('check'), names[s])));
   const where = source, box = $('all');
   const head = more => el('div', { className: 'head' }, el('h2', { className: 'grow', textContent: 'All books' }), more);
@@ -368,7 +376,7 @@ async function showBooks(again) {
   try {
     if (!(where in ready)) await checkApps();
     if (where !== source) return;
-    if (!ready[where].ready && (where === 'bookfusion' || ready[where].online))
+    if (!ready[where].ready && !here(where))
       return stuck(`${names[where]} isn't connected yet.`, 'Connect ' + names[where], () => openSheet('connect', { app: where }));
     all = await load(where, again);
   } catch (e) {
@@ -440,6 +448,7 @@ async function look(w = work) {
     w.hits.push(...old.filter(h => !h.lines.some(l => ids.has(l))));       // typed since, so the next search finds it
   } catch (e) { w.why = e.message; }
   w.busy = false;
+  sendSoon(w);
   if (w === work) showBook();
   if (w.more) { w.more = false; look(w); }
 }
@@ -454,7 +463,7 @@ function carry(h, hits) {
   if (h.note) x.note = x.note ? x.note + '\n' + h.note : h.note;
   const same = x.places.length === h.places.length && x.scan === h.scan;
   if (same && x.status === h.status) x.at = h.at;
-  if (same) { x.sent = h.sent; x.gone = h.gone; }
+  if (same) { x.sent = h.sent; x.failed = h.failed; x.went = h.went; x.told = h.told; x.noteFailed = h.noteFailed; x.gone = h.gone; }
 }
 const hitOf = id => work?.hits.find(h => h.ids.includes(id) && !h.gone);
 const place = h => h.at === null ? h.status === 'found' ? h.places[0] : null : h.places[h.at];
@@ -497,6 +506,8 @@ function showEmpty() {
   const type = button('Type a line instead', () => openSheet('type'), 'plain');
   if (work.busy) return say('search', 'Looking…', 'Finding your words in the book.');
   if (work.why) return say('warn', "The search didn't work", work.why, button('Try again', () => { look(); showBook(); }, 'main'));
+  if (penKind === 'types') return say('pen', 'Scan a line', phone ? 'Keep this app open. What your pen types shows up here as a highlight.' : 'Keep this window in front. What your pen types shows up here as a highlight.', null, type);
+  if (penKind === 'files') return say('file', 'Add your scans', phone ? "Copy the pen's text file to this phone, then open it here." : "Connect the pen with its cable, then open the text file it saved.", button('Open a text file', () => $('scans').click(), 'main'), type);
   if (pen.state === 'connected') return say('pen', pen.reading ? 'Reading…' : 'Scan a line', 'It shows up here as a highlight.', null, type);
   if (pen.state === 'looking') return say('pen', 'Looking for your pen…', pen.why || "Turn it on, and close Scanmarker's own app.", button('Stop looking', () => penSet(false), 'large'), type);
   say('pen', 'Turn on your pen', pen.why || "Close Scanmarker's own app first. The pen talks to one app at a time.", button('Connect pen', () => penSet(true), 'main'), type);
@@ -525,9 +536,12 @@ function card(h) {
   } else {
     label = p.label; words = [quoted(p)];
     if (h.sent) mark = badge('check', 'Sent', 'sent');
-    if (h.note) words.push(h.sent ? el('p', { className: 'noted', textContent: h.note })
-      : el('button', { type: 'button', className: 'noted', textContent: h.note, ariaLabel: 'Edit note: ' + h.note, ...k('note'), onclick: () => openSheet('note', { hit }) }));
-    else if (!h.sent) acts.push(button('Add note', () => openSheet('note', { hit }), 'plain', k('note'), 'note'));
+    else if (h.failed) mark = badge('warn', 'Not sent');
+    else if (byItself(h) && !work.held && apps.some(app => ready[app]?.ready)) mark = badge('go', 'Sends soon', 'sent');
+    if (h.sent && h.noteFailed) mark = badge('warn', 'Note not sent');
+    if (h.note) words.push(el('button', { type: 'button', className: 'noted', textContent: h.note, ariaLabel: 'Edit note: ' + h.note, ...k('note'), onclick: () => openSheet('note', { hit }) }));
+    else acts.push(button('Add note', () => openSheet('note', { hit }), 'plain', k('note'), 'note'));
+    if (h.sent && h.noteFailed) acts.push(button('Send the note again', () => { h.noteFailed = false; sendNotes(work); showBook(); }, 'plain', k('again')));
     if (!h.sent && h.places.length > 1) acts.push(button('Change the place', () => openSheet('check', { hit }), 'plain', k('place')));
   }
   return el('article', { className: 'hit' }, el('div', { className: 'head' }, el('span', { className: 'grow small soft', textContent: label }), mark,
@@ -539,7 +553,13 @@ $('type').onclick = () => openSheet('type');
 
 // ---- the pen ----
 
-let pen = { state: 'off', why: '', scans: 0, hand: 'left', reading: false }, penSeen = null, penNews = -1, penTimer, penTrouble = '';
+// air: the app connects to it. types: it types its text like a keyboard. files: it saves text files.
+const penKinds = { air: ['Scanmarker Air', 'The app connects to it over Bluetooth.'],
+  types: ['A pen that types', 'It types what you scan, like a keyboard. Many C-Pens do.'],
+  files: ['A pen that saves text files', 'C-Pen Reader, Scanmarker Pro and Pal, IRISPen Reader 8 and others.'] };
+let penKind = store.get('penKind');
+if (!Object.hasOwn(penKinds, penKind)) penKind = 'air';
+let pen = { state: 'off', battery: null, why: '', scans: 0, hand: 'left', reading: false }, penSeen = null, penNews = -1, penTimer, penTrouble = '';
 async function penLook() {
   clearTimeout(penTimer);
   try {
@@ -553,28 +573,90 @@ async function penLook() {
     penSeen = p.read; penNews = p.version;
     showPen();
     if (!$('empty').hidden) showEmpty();
-    if (at.screen === 'settings' && ['state', 'why', 'hand', 'scans'].some(k => before[k] !== p[k])) showSettings();
+    if (at.screen === 'settings' && ['state', 'why', 'hand', 'scans', 'battery'].some(k => JSON.stringify(before[k]) !== JSON.stringify(p[k]))) showSettings();
     penTimer = setTimeout(penLook, 0);         // the answer comes as soon as there is news
   } catch (e) { penTrouble = e.message; showPen(); penTimer = setTimeout(penLook, 3000); }
 }
-const penWords = () => pen.state === 'connected' ? pen.reading ? 'Reading…' : 'Pen connected' : pen.state === 'looking' ? 'Looking for your pen…' : 'Pen not connected';
+const penLow = () => penKind === 'air' && pen.state === 'connected' && !!pen.battery && pen.battery.level <= 15 && !pen.battery.charging;
+const penCharge = () => !pen.battery ? 'Pen connected' : penLow() ? `Pen battery low, ${pen.battery.level}%` : `Pen connected · ${pen.battery.level}% battery` + (pen.battery.charging ? ', charging' : '');
+const penWords = () => penKind === 'types' ? 'Ready for your pen' : pen.state === 'connected' ? pen.reading ? 'Reading…' : penCharge() : pen.state === 'looking' ? 'Looking for your pen…' : 'Pen not connected';
 function showPen() {
-  const on = pen.state === 'connected', says = $('penSays'), text = penWords();
-  says.hidden = !work;
-  if (says.textContent !== text) { says.className = 'small line ' + (on ? 'good' : 'soft'); says.replaceChildren(...[on && icon('check'), text].filter(Boolean)); }
+  $('typed').hidden = !work || penKind !== 'types';
+  const air = penKind === 'air', on = air && pen.state === 'connected', says = $('penSays'), text = penWords();
+  says.hidden = !work || penKind === 'files';
+  if (says.textContent !== text) { says.className = 'small line ' + (penLow() ? 'error' : on ? 'good' : 'soft'); says.replaceChildren(...[on && icon(penLow() ? 'warn' : 'check'), text].filter(Boolean)); }
   // With highlights on the screen there is no other place that says what is wrong with the pen.
-  const some = !!work && work.hits.some(h => !h.gone), why = penTrouble || work && some && work.why || (some && !on ? pen.why || (pen.state === 'off' ? 'The pen is off.' : '') : '');
+  const some = !!work && work.hits.some(h => !h.gone), why = penTrouble || work && some && (work.why || work.held) || (air && some && !on ? pen.why || (pen.state === 'off' ? 'The pen is off.' : '') : '');
   const box = $('trouble');
   box.hidden = !why;
   if (why && box.dataset.why !== pen.state + why) fill(box, icon('warn'), el('span', { className: 'grow', textContent: why }),
-    some && pen.state === 'off' && !penTrouble && button('Connect pen', () => penSet(true)),
-    some && !penTrouble && work.why && button('Try again', () => look()));
+    air && some && pen.state === 'off' && !penTrouble && button('Connect pen', () => penSet(true)),
+    some && !penTrouble && work.why && button('Try again', () => look()),
+    some && !penTrouble && !work.why && work.held && button('Send…', () => openSheet('send')));
   box.dataset.why = why ? pen.state + why : '';
 }
 async function penSet(on) {
   penTrouble = '';
   try { await ask(on ? 'pen_start' : 'pen_stop'); localStorage.setItem('pen', on ? 'on' : ''); } catch (e) { penTrouble = e.message; showPen(); }
 }
+async function choosePen(kind) {
+  penKind = kind; store.set('penKind', kind);
+  if (kind !== 'air' && pen.state !== 'off') await penSet(false);
+  showSettings(); showBook();
+}
+
+// A pen that types. Pens don't agree on how a scan ends, so a line also ends when nothing comes for a second.
+let typedAt = -Infinity, typedTimer;
+function takeTyped() {
+  clearTimeout(typedTimer);
+  const lines = $('line').value.split(/[\r\n]+/).filter(l => l.trim());
+  $('line').value = '';
+  if (lines.length) scanned(lines);
+}
+function typed() {
+  typedAt = performance.now();
+  clearTimeout(typedTimer);
+  if ($('line').value.includes('\n')) takeTyped(); else typedTimer = setTimeout(takeTyped, 1000);
+}
+$('line').oninput = typed;
+const takesText = e => e.matches?.('textarea,input:not([type=radio],[type=checkbox],[type=file])');
+// The pen's text gets in wherever the focus is, unless that is where a person writes.
+document.addEventListener('keydown', e => {
+  if (penKind !== 'types' || takesText(e.target) || e.isComposing || e.metaKey || (e.ctrlKey || e.altKey) && !e.getModifierState('AltGraph')) return;
+  // Space, Enter and Tab also work the buttons. They are the pen's only when they come right behind its letters.
+  const amid = performance.now() - typedAt < 300;
+  const key = e.key.length === 1 && (e.key !== ' ' || amid) ? e.key : amid && e.key === 'Enter' ? '\n' : amid && e.key === 'Tab' ? ' ' : '';
+  if (!key) return;
+  e.preventDefault();
+  $('line').value += key; typed();
+}, true);
+
+// A pen that saves text files. Each maker writes them in its own encoding.
+function decoded(bytes) {
+  const [a, b] = bytes, as = (kind, strict) => new TextDecoder(kind, { fatal: !!strict }).decode(bytes);
+  if (a === 0xff && b === 0xfe || a && b === 0) return as('utf-16le');
+  if (a === 0xfe && b === 0xff || a === 0 && b) return as('utf-16be');
+  try { return as('utf-8', true); } catch { return as('windows-1252'); }
+}
+$('scans').onchange = async () => {
+  const f = $('scans').files[0], w = work;
+  if (!f || !w) return;
+  const sorry = why => toast(why, 'Choose another', () => $('scans').click());
+  try {
+    if (f.size > 1e6) return sorry('That file is too long to be scans.');
+    const text = decoded(new Uint8Array(await f.arrayBuffer()));
+    if (text.includes('\0')) return sorry("That isn't a text file.");
+    // A pen adds to its file, so the same file comes again with more in it. Its earlier lines are here already.
+    const seen = w.filed ||= new Set(), lines = text.split(/\r\n|[\r\n\f]/).map(l => l.trim()).map(l => seen.has(l) ? '' : l);
+    const fresh = lines.filter(Boolean);
+    if (!fresh.length) return sorry(text.trim() ? 'Nothing new in that file.' : 'That file is empty.');
+    if ([...w.lines.map(l => l.text), ...fresh].join('\n').length > 190_000) return sorry('That is too much text at once. Split the file.');
+    for (const l of fresh) seen.add(l);
+    w.lines.push(...['', ...lines, ''].map(line)); look(w);
+    if (at.sheet === 'type') back();
+  } catch { sorry("That file didn't open."); }
+  finally { $('scans').value = ''; }
+};
 
 // ---- settings ----
 
@@ -587,16 +669,23 @@ function showSettings() {
   const appRow = app => {
     if (!(app in ready)) return row(names[app], el('span', { className: 'soft', textContent: 'Checking…' }));
     const connected = [el('span', { className: 'line good' }, icon('check'), 'Connected')];
-    if (app === 'zotero' && !ready.zotero.online)      // on this computer, through Zotero itself
-      return ready.zotero.ready ? row(names[app], connected[0]) : row(names[app], button('Try again', recheck, '', { 'data-k': 'zotero' }), ready.zotero.why, 'error');
+    if (here(app))
+      return ready[app].ready ? row(names[app], connected[0]) : row(names[app], button('Try again', recheck, '', { 'data-k': app, ariaLabel: 'Try again: ' + names[app] }), ready[app].why, app === 'zotero' ? 'error' : 'soft');
     if (!ready[app].ready) return row(names[app], button('Connect', () => openSheet('connect', { app }), '', { 'data-k': app, ariaLabel: 'Connect ' + names[app] }));
     return el('button', { type: 'button', className: 'item', 'data-k': app, onclick: () => openSheet('connected', { app }) }, el('span', { className: 'grow name', textContent: names[app] }), connected, icon('go'));
   };
   const part = (title, ...rows) => el('div', { className: 'stack' }, el('h2', { textContent: title }), el('div', { className: 'group' }, rows.filter(Boolean)));
   const on = pen.state !== 'off';
+  const ways = [[false, 'Manual'], [true, 'Automatic']].map(([value, name]) => el('label', {},
+    el('input', { type: 'radio', className: 'pick', name: 'sending', checked: automatic === value, 'data-k': 'sending-' + name, onchange: () => setAutomatic(value) }), el('span', {}, icon('check'), name)));
   fill($('options'),
-    part('Pen', row('Scanmarker Air', button(on ? 'Disconnect' : 'Connect', () => penSet(!on), '', { 'data-k': 'pen' }), pen.why || penWords()),
-      el('div', { className: 'block', role: 'radiogroup', ariaLabel: 'Hand you scan with' }, el('span', { className: 'name', textContent: 'Hand you scan with' }), el('div', { className: 'hands' }, hands))),
+    part('Pen', el('div', { role: 'radiogroup', ariaLabel: 'Pen' }, Object.entries(penKinds).map(([value, [name, about]]) => el('label', { className: 'item pen' },
+      el('input', { type: 'radio', name: 'penKind', value, checked: penKind === value, 'data-k': 'pen-' + value, onchange: () => choosePen(value) }),
+      el('span', { className: 'grow' }, el('span', { className: 'name', textContent: name }), el('span', { className: 'small soft', textContent: about }))))),
+      penKind === 'air' && row('Connection', button(on ? 'Disconnect' : 'Connect', () => penSet(!on), '', { 'data-k': 'pen' }), pen.why || penWords(), penLow() ? 'error' : 'soft'),
+      penKind === 'air' && el('div', { className: 'block', role: 'radiogroup', ariaLabel: 'Hand you scan with' }, el('span', { className: 'name', textContent: 'Hand you scan with' }), el('div', { className: 'hands' }, hands))),
+    part('Sending', el('div', { className: 'block', role: 'radiogroup', ariaLabel: 'Sending' }, el('div', { className: 'hands' }, ways),
+      el('p', { className: 'small soft', textContent: automatic ? `A highlight is sent ${PAUSE} seconds after your last scan if the app is certain where it goes. The others wait until you press Send.` : 'Nothing is sent until you press Send.' }))),
     part('Your apps', apps.map(appRow)),
     part('Help', pen.scans > 0 && el('button', { type: 'button', className: 'item', 'data-k': 'save', onclick: saveRecording }, el('span', { className: 'grow name', textContent: 'Save a pen recording' }), icon('go')),
       el('a', { className: 'item', href: 'https://github.com/Perlsowisdom/analog-to-digital-highlighter/blob/main/PRIVACY.md', target: '_blank', rel: 'noopener' }, el('span', { className: 'grow name', textContent: 'Privacy' }), icon('go')),
@@ -628,10 +717,12 @@ function twin(list, title) {
   }
   return top > .75 ? best : null;
 }
+// Highlights can't be placed in a PDF there.
+const takes = (app, b) => b.format !== 'PDF' || app !== 'bookfusion' && app !== 'calibre';
 // Which book in that app, by id: '' is the Readwise list, null is not chosen yet.
 async function target(w, app) {
-  const all = await load(app), to = w.to[app] ||= { on: true };
-  if (to.id === undefined || to.id && !all.some(b => b.id === to.id)) to.id = w.book.from === app ? w.book.id : twin(all, w.book.title)?.id ?? (app === 'readwise' ? '' : null);
+  const all = (await load(app)).filter(b => takes(app, b)), to = w.to[app] ||= { on: true };
+  if (to.id === undefined || to.id && !all.some(b => b.id === to.id)) to.id = w.book.from === app && takes(app, w.book) ? w.book.id : twin(all, w.book.title)?.id ?? (app === 'readwise' ? '' : null);
   return to.id ? all.find(b => b.id === to.id) : null;
 }
 const remember = w => store.set('to:' + w.key, w.to);
@@ -647,13 +738,17 @@ const sheets = {
 
   note(box, { hit }) {
     const h = hitOf(hit), text = el('textarea', { value: h.note, 'data-first': '', ariaLabel: 'Note' });
-    box.append(sheetHead('Note'), text, button('Save note', () => { const now = hitOf(hit); if (now) now.note = text.value.trim(); back(); }, 'main'));
+    box.append(sheetHead('Note'), text, button(h.sent ? 'Save and send note' : 'Save note', () => {
+      const now = hitOf(hit);
+      if (now) { now.note = text.value.trim(); now.noteFailed = false; sendNotes(work); }
+      back();
+    }, 'main'));
   },
 
   type(box, { hit }) {
     const old = hitOf(hit), title = old ? 'Fix the words' : 'Type a line';
     const text = el('textarea', { value: old ? old.scan : '', 'data-first': '', ariaLabel: title }), says = el('p', { className: 'error', role: 'status' });
-    box.append(sheetHead(title), text, !old && el('p', { className: 'small soft', textContent: 'Leave an empty line between separate highlights.' }) || '', says,
+    box.append(sheetHead(title), !old && penKind !== 'air' ? button('Open a text file', () => $('scans').click(), 'large') : '', text, !old && el('p', { className: 'small soft', textContent: 'Leave an empty line between separate highlights.' }) || '', says,
       button(old ? 'Find these words' : 'Add', () => {
         const words = text.value.trim();
         if (!words) { says.textContent = 'Type some words from the book first.'; return; }
@@ -679,7 +774,7 @@ const sheets = {
       const put = (...a) => { box.replaceChildren(row(app, ...a)); count(); };
       const again = text => button('Try again', async () => { put(text, 'soft'); try { await checkApps(); } catch {} redraw('send'); });
       if (!ready[app]?.ready) {
-        if (app === 'zotero' && !ready.zotero?.online) return put(ready.zotero?.why || "Zotero isn't open.", 'error', again('Checking…'));
+        if (here(app)) return put(ready[app]?.why || `${names[app]} isn't open.`, app === 'zotero' ? 'error' : 'soft', again('Checking…'));
         return put('Not connected', 'soft', button('Connect', () => openSheet('connect', { app }), '', { ariaLabel: 'Connect ' + names[app] }));
       }
       put('Looking for this book…', 'soft');
@@ -702,7 +797,7 @@ const sheets = {
     const draw = async again => {
       try {
         if (again || !lists[app]) out.replaceChildren(el('p', { className: 'soft', textContent: `Loading your ${names[app]} books…` }));
-        const all = await load(app, again), q = plain(find.value).split(' ').filter(Boolean);
+        const all = (await load(app, again)).filter(b => takes(app, b)), q = plain(find.value).split(' ').filter(Boolean);
         const some = all.filter(b => q.every(x => plain(b.title + ' ' + b.author).includes(x))), rows = some.slice(0, 100).map(b => option(b.id, b.title, about(b)));
         if (app === 'readwise' && !q.length) rows.unshift(option('', 'Highlights list', 'Not marked on a page'));
         out.replaceChildren(rows.length ? el('div', { className: 'group' }, rows) : el('p', { className: 'soft', textContent: 'No books match that search.' }),
@@ -769,34 +864,102 @@ async function connectBookFusion(box, says, done) {
   }
 }
 
-async function sendAll(w) {
-  if (w.sending?.busy) return openSheet('sent', {}, true);
-  const hits = w.hits.filter(sendable), items = hits.map(h => ({ quote: place(h).quote, near: place(h).near, note: h.note }));
-  const rows = apps.filter(app => going(w, app)).map(app => ({ app, busy: true, says: 'Waiting…' })), result = hits.map(() => []);
+// ---- sending by itself: only what is certain, and only once the scanning pauses, because the next line can still belong to the last highlight ----
+
+const PAUSE = 15;       // seconds
+let automatic = store.get('sending') === 'automatic';
+const byItself = h => automatic && sendable(h) && h.certain && !h.failed;
+function setAutomatic(on) {
+  automatic = on; store.set('sending', on ? 'automatic' : 'manual');
+  for (const w of works.values()) { w.held = ''; sendSoon(w); }
+  showSettings(); if (work) showBook();
+}
+function sendSoon(w, seconds = PAUSE) {
+  clearTimeout(w.timer);
+  if (w.hits.some(byItself)) w.timer = setTimeout(() => sendCertain(w), seconds * 1000);
+}
+async function sendCertain(w) {
+  const wait = () => w.busy || w.more || w.sending?.busy || w === work && (at.sheet || pen.reading || $('line').value);
+  if (wait()) return sendSoon(w, 3);
+  let held = '', some = false;
+  try {
+    await checkApps();
+    for (const app of apps) {
+      // An app that this book goes to has to be there, or its highlights would be marked as sent without it.
+      if (ready[app].ready) { await target(w, app); some = true; }
+      else if (w.book.from === app || w.to[app]?.on && w.to[app].id != null) { held = ready[app].why || `${names[app]} isn't connected.`; some = true; break; }
+    }
+    if (!held && some && !apps.some(app => going(w, app))) held = 'Choose where to send the highlights of this book.';
+  } catch (e) { held = e.message; }
+  if (wait()) return sendSoon(w, 3);
+  w.held = held && `Not sent. ${held}`;
+  const hits = w.hits.filter(byItself);
+  if (!held && some && hits.length) return sendAll(w, hits);
+  if (w === work) showBook();
+}
+
+// ---- notes written after their highlight was sent ----
+
+const order = (w, to, items) => ({ to: to.app, id: to.id, from: w.book.from, from_id: w.book.id, title: w.book.title, author: w.book.author, items });
+const noteWaits = h => h.sent && !h.gone && !h.noteFailed && !!place(h) && h.note !== (h.told || '');
+async function sendNotes(w) {
+  if (w.noting || w.sending?.busy) return;       // both look for notes again at their end
+  w.noting = true;
+  for (let h; h = w.hits.find(noteWaits);) {
+    const { note, told } = h, id = h.ids[0], bad = [];
+    for (const to of h.went || []) {
+      try {
+        const [x] = await ask('send', order(w, to, [{ quote: place(h).quote, near: place(h).near, note, was: told || '' }]));
+        if (x?.result === 'failed' || x?.result === 'lost') bad.push(names[to.app]);
+      } catch (e) { bad.push(names[to.app]); w.noteWhy = e.message; }
+    }
+    const now = w.hits.find(x => x.ids.includes(id)) || h;       // a search may have drawn it up again
+    if (bad.length) now.noteFailed = true; else now.told = note;
+    if (w !== work) continue;
+    showBook();
+    if (bad.length) toast(`The note didn't reach ${bad.join(' and ')}.${w.noteWhy ? ' ' + w.noteWhy : ''}`, 'Close', () => {});
+    else toast('Note sent.', 'Close', () => {});
+    w.noteWhy = '';
+  }
+  w.noting = false;
+}
+
+// hits: what the app sends by itself. Without them, it is all that is ready, because someone pressed Send.
+async function sendAll(w, hits) {
+  const quiet = !!hits;
+  if (w.sending?.busy) return quiet || openSheet('sent', {}, true);
+  hits ||= w.hits.filter(sendable);
+  const items = hits.map(h => ({ quote: place(h).quote, near: place(h).near, note: h.note, was: h.note ? '' : undefined }));
+  const rows = apps.filter(app => going(w, app)).map(app => ({ app, id: w.to[app].id, busy: true, says: 'Waiting…' })), result = hits.map(() => []);
   w.sending = { rows, busy: true };
+  w.held = '';
+  w.lines.push(line(''));       // what is scanned next is a new highlight
   remember(w);
-  openSheet('sent', {}, true);
+  if (!quiet) openSheet('sent', {}, true);
   for (const r of rows) {
     r.says = r.app === 'zotero' && !phone ? 'Sending. If Zotero asks for permission, choose “Always Allow”.' : 'Sending…';
     if (w === work) redraw('sent');
     try {
-      const got = await ask('send', { to: r.app, id: w.to[r.app].id, from: w.book.from, from_id: w.book.id, title: w.book.title, author: w.book.author, items });
+      const got = await ask('send', order(w, r, items));
       got.forEach((x, i) => result[i]?.push(x.result));
       const of = kind => got.filter(x => x.result === kind), n = kind => of(kind).length;
       r.lost = of('lost').map(x => x.quote); r.failed = of('failed').map(x => x.quote);
-      r.says = [n('sent') && `${n('sent')} added`, n('already') && `${n('already')} already there`, n('lost') && `${n('lost')} not in that copy of the book`, n('failed') && `${n('failed')} refused`].filter(Boolean).join(', ') + '.';
+      r.says = [n('sent') && `${n('sent')} added`, n('already') + n('noted') && `${n('already') + n('noted')} already there`, n('lost') && `${n('lost')} not in that copy of the book`, n('failed') && `${n('failed')} refused`].filter(Boolean).join(', ') + '.';
     } catch (e) { r.error = true; r.says = e.message; for (const x of result) x.push('failed'); }
     r.busy = false;
     if (w === work) redraw('sent');
   }
   // Sent is what reached an app and that no app has to be asked for again.
-  const done = new Set(hits.filter((h, i) => !result[i].includes('failed') && result[i].some(x => x !== 'lost')).flatMap(h => h.lines.map(l => l + '/' + place(h).start)));
-  for (const h of w.hits) if (place(h) && h.lines.some(l => done.has(l + '/' + place(h).start))) h.sent = true;
-  w.lines.push(line(''));       // what is scanned next is a new highlight
+  const went = rows.filter(r => !r.error).map(({ app, id }) => ({ app, id }));
+  const notes = new Map(), spots = h => place(h) ? h.lines.map(l => l + '/' + place(h).start) : [];
+  const done = new Set(hits.filter((h, i) => !result[i].includes('failed') && result[i].some(x => x !== 'lost')).flatMap(spots)), tried = new Set(hits.flatMap(spots));
+  hits.forEach((h, i) => { for (const s of spots(h)) notes.set(s, { told: items[i].note, went: went.filter((_, n) => result[i][n] !== 'lost') }); });
+  for (const h of w.hits) if (spots(h).some(s => tried.has(s))) { h.sent = spots(h).some(s => done.has(s)); h.failed = !h.sent; Object.assign(h, notes.get(spots(h).find(s => tried.has(s)))); }
   w.sending.busy = false;
+  sendNotes(w);                 // one may have been written meanwhile
   if (w === work) {
     redraw('sent'); showBook();
-    if (at.sheet !== 'sent') toast(rows.some(r => r.error || r.failed.length) ? "Some highlights weren't sent." : 'Highlights sent.', 'Details', () => openSheet('sent'));
+    if (at.sheet !== 'sent') toast(rows.some(r => r.error || r.failed.length) ? "Some highlights weren't sent." : `${many(hits.length, 'highlight')} sent to ${new Intl.ListFormat('en').format(rows.map(r => names[r.app]))}.`, 'Details', () => openSheet('sent'));
   }
 }
 

@@ -1,6 +1,7 @@
 //! What the app's page can ask for.
 
 use crate::bookfusion::BookFusion;
+use crate::calibre::Calibre;
 use crate::matcher::{match_scans, Book};
 use crate::net::{latest, string, Addresses};
 use crate::pen::{Link, Pen};
@@ -57,9 +58,11 @@ pub struct Item {
     /// How far into the book, from 0 to 1.
     pub near: f64,
     pub note: String,
+    /// For a highlight that may be there already: its note as last sent, to be replaced by this one.
+    pub was: Option<String>,
 }
 
-/// What became of each highlight: sent, already, lost or failed.
+/// What became of each highlight: sent, noted (it was there and got its note), already, lost or failed.
 pub type Rows = Vec<(&'static str, String)>;
 
 fn digest(data: &[u8]) -> String {
@@ -102,6 +105,11 @@ impl Sent {
         crate::lock(&self.log).contains_key(key)
     }
 
+    /// What the app calls the highlight, or null if it wasn't said.
+    pub fn id(&self, key: &str) -> Value {
+        crate::lock(&self.log).get(key).map_or(Value::Null, |kept| kept["id"].clone())
+    }
+
     pub fn add(&self, key: &str, remote: Value, quote: &str) {
         let mut log = crate::lock(&self.log);
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
@@ -120,6 +128,7 @@ pub struct App {
     zotero: Zotero,
     readwise: Readwise,
     bookfusion: BookFusion,
+    calibre: Calibre,
     github: String,
     sent: Sent,
     settings: PathBuf,
@@ -149,6 +158,7 @@ impl App {
             zotero: Zotero::new(device.clone(), &addresses.zotero, &addresses.zotero_online),
             readwise: Readwise { device: device.clone(), address: addresses.readwise },
             bookfusion: BookFusion { device: device.clone(), address: addresses.bookfusion, code: Mutex::new(None) },
+            calibre: Calibre { device: device.clone() },
             github: addresses.github,
             sent: Sent::new(&folder),
             device,
@@ -175,6 +185,7 @@ impl App {
             (Some(data), _) => data,
             (None, "zotero") => self.zotero.read(book_id)?,
             (None, "bookfusion") => self.bookfusion.read(book_id)?,
+            (None, "calibre") => self.calibre.read(book_id)?,
             _ => return Err(problem("Choose the book file again.")),
         };
         let book = Arc::new(Book::open(data).map_err(problem)?);
@@ -207,6 +218,7 @@ impl App {
         let done = |r: Result<(), Problem>| r.map(|_| json!({}));
         Some(match action {
             "status" => Ok(json!({
+                "calibre": self.calibre.ready(),
                 "zotero": self.zotero.ready(),
                 "readwise": {"ready": self.device.secret("readwise").is_some()},
                 "bookfusion": {"ready": self.device.secret("bookfusion").is_some()},
@@ -256,6 +268,7 @@ impl App {
             "zotero" => self.zotero.books()?,
             "readwise" => self.readwise.books()?,
             "bookfusion" => self.bookfusion.books()?,
+            "calibre" => self.calibre.books()?,
             _ => return Err(Problem::Wrong(format!("No books from {source}"))),
         });
         crate::lock(&self.lists).insert(source.into(), list.clone());
@@ -282,6 +295,7 @@ impl App {
                 quote: string(&i["quote"]),
                 near: i["near"].as_f64().unwrap_or(0.0),
                 note: i["note"].as_str().unwrap_or("").trim().into(),
+                was: i["was"].as_str().map(|w| w.trim().into()),
             })
             .filter(|i| !i.quote.trim().is_empty())
             .collect();
@@ -290,6 +304,7 @@ impl App {
         let rows = match target {
             "zotero" => self.zotero.send(id, &*self.open("zotero", id, None)?, &items)?,
             "bookfusion" => self.bookfusion.send(id, &*self.open("bookfusion", id, None)?, &items, &self.sent)?,
+            "calibre" => self.calibre.send(id, &*self.open("calibre", id, None)?, &items)?,
             "readwise" if !id.is_empty() => self.readwise.in_reader(id, &items, &self.sent)?,
             "readwise" => {
                 let name = format!("{}:{}", wanted(q, "from")?, wanted(q, "from_id")?);

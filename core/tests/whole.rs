@@ -220,6 +220,23 @@ fn not_in_book() {
     assert_eq!(hits[0]["status"], "missing");
 }
 
+/// Only these are sent without a look.
+#[test]
+fn certain() {
+    let sure = |scan: &str| find("alice.epub", scan).1.iter().all(|h| h["certain"] == true);
+    assert!(sure(PASSAGE));
+    // What the pen really made of it
+    assert!(sure("twice she had peeped int he book\nher sister was reading, but t had no\npictures or conversation i it, “and"));
+    assert!(!sure(&PASSAGE.replace("pictures or conversations in ", "")), "words are left out");
+    assert!(!sure(&PASSAGE.replace("twice", "tvvioo")), "it may begin elsewhere");
+    assert!(!sure(&format!("{PASSAGE} purple bananas sing at midnight in the harbour")), "a part is lost");
+    assert!(!sure("Alice"), "it is in many places");
+    assert!(!sure("purple bananas sing at midnight in the harbour"));
+    ready();
+    let twice = Book::from_html(&format!("<p>{PASSAGE}</p><p>{}</p>", PASSAGE.replace("sister", "brother")));
+    assert_ne!(match_scans(&twice, PASSAGE)[0]["certain"], true, "another place is much like it");
+}
+
 fn results(rows: &Value) -> Vec<&str> {
     rows.as_array().unwrap().iter().map(|r| r["result"].as_str().unwrap()).collect()
 }
@@ -271,6 +288,22 @@ fn whole_path(kind: &'static str) {
     let expected: Value = serde_json::from_slice(&data("sent.json")).unwrap();
     let posts: Vec<Value> = services.received.lock().unwrap().iter().map(|(path, body)| json!([path, body])).collect();
     assert_eq!(Value::Array(posts), expected["posts"][kind]);
+    // A note written after the highlight was sent
+    let renote = |to: &str, id: &Value, note: &str, was: &str| {
+        let mut again = order(to, id);
+        (again["items"][0]["note"], again["items"][0]["was"]) = (note.into(), was.into());
+        assert_eq!(results(&app.ask("send", again)), ["noted"], "{to}");
+        services.changed.lock().unwrap().pop().unwrap()
+    };
+    let (path, body) = renote("zotero", &book["id"], "a better note", "a note");
+    assert_eq!((body["annotationComment"].as_str(), &body["version"]), (Some("a better note"), &json!(3)), "{path}");
+    services.annotations.lock().unwrap()[0]["annotationComment"] = "written in Zotero".into();
+    let (_, body) = renote("zotero", &book["id"], "mine", "a better note");
+    assert_eq!(body["annotationComment"], "written in Zotero\nmine");
+    assert_eq!(renote("readwise", &json!(""), "new", "a note"), ("/api/v2/highlights/9/".into(), json!({"note": "new"})));
+    assert_eq!(renote("bookfusion", &json!("77"), "", "a note"), ("/api/user/highlights/1".into(), json!({"note": ""})));
+    assert_eq!(services.annotations.lock().unwrap().len(), 1);
+
     let kept: Value = serde_json::from_slice(&std::fs::read(app.folder.join("sent.json")).unwrap()).unwrap();
     let mut keys: Vec<&String> = kept.as_object().unwrap().keys().collect();
     keys.sort();

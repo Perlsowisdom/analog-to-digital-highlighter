@@ -1,8 +1,8 @@
 # Analog to Digital Highlighter
 
-Scan a line in a paper book with a Scanmarker Air pen, and the same words are highlighted in your ebook: in Zotero, Readwise and BookFusion.
+Scan a line in a paper book with a scanning pen, and the same words are highlighted in your ebook: in Zotero, Readwise, BookFusion and calibre.
 
-The app connects to the pen itself, reads the scan on your own device and finds the words in the book. It works on Windows and Android.
+The app connects to a Scanmarker Air itself and reads its scans on your own device. It also takes the text of [other pens](#pens). It works on Windows and Android.
 
 ## Get it
 
@@ -10,14 +10,29 @@ Download the newest version from the [releases page](https://github.com/Perlsowi
 
 ## Use
 
-1. Open the app and choose the book: from Zotero, from BookFusion, or a file (EPUB or PDF).
-2. Turn the pen on, close Scanmarker's own app everywhere, and press **Connect pen**. The pen talks to one device at a time. After the first time, the app connects by itself when it opens.
-3. Under **Settings**, choose the hand you scan with. Left goes from right to left, right goes from left to right.
-4. Scan line by line. Each highlight shows up as a card, and lines that follow each other in the book become one highlight.
-5. A card marked **In 3 places**, **Rough match** or **Not found** needs a look from you. The rest is ready.
-6. Press **Send** and choose the apps. The app remembers your choice for each book.
+1. Open the app and choose the book: from Zotero, BookFusion, calibre (on Windows), or a file (EPUB or PDF).
+2. Under **Settings**, choose your kind of pen. The next two steps are for a Scanmarker Air.
+3. Turn the pen on, close Scanmarker's own app everywhere, and press **Connect pen**. The pen talks to one device at a time. After the first time, the app connects by itself when it opens. Once the pen reports its battery, the level shows next to "Pen connected" and under **Settings**.
+4. Under **Settings**, choose the hand you scan with. Left goes from right to left, right goes from left to right.
+5. Scan line by line. Each highlight shows up as a card, and lines that follow each other in the book become one highlight.
+6. A card marked **In 3 places**, **Rough match** or **Not found** needs a look from you. The rest is ready.
+7. Press **Send** and choose the apps. The app remembers your choice for each book.
+
+You can add a note to a highlight before or after it is sent. A note added later goes to the same apps.
+
+To have highlights sent by themselves, choose **Automatic** under **Settings**, **Sending**. A highlight is then sent 15 seconds after your last scan if the app is certain of its place: nearly all letters are right, the beginning and end are, and no other place in the book is like it. The others still wait for **Send**.
 
 A highlight uses the ebook's own words, so misread letters don't end up in your notes. Sending twice doesn't add it twice.
+
+### Pens
+
+| Choose | For | How it works |
+| --- | --- | --- |
+| **Scanmarker Air** | The newer kind of Scanmarker Air | The app connects to the pen over Bluetooth. |
+| **A pen that types** | Pens that type what they scan at the cursor, such as the C-Pen ReaderPen, LingoPen and DictionaryPen in their keyboard mode, or a C-Pen Connect through C-Pen's own app | Keep the app in front and scan. A line ends with Enter, or when nothing comes for a second. |
+| **A pen that saves text files** | Pens that save scans as `.txt`, such as the C-Pen ReaderPen (Scan to File), Scanmarker Pro and Pal, and IRISPen Reader 8 | Connect the pen with its cable and open its text file in the app. Opening the same file again adds only what is new, as long as the app stays open. |
+
+Only the Scanmarker Air's scans have been tested with recordings of a real pen. The other two ways follow what the makers' manuals say. Pens that write in ink, and pens whose text stays in their own app, don't work.
 
 ### Connecting the apps
 
@@ -25,22 +40,23 @@ A highlight uses the ebook's own words, so misread letters don't end up in your 
 - **Zotero on Android:** goes through your library on zotero.org, with a key you make there. The book's file has to be in Zotero's online storage. Highlights show up in Zotero elsewhere after it syncs.
 - **Readwise:** paste the token from [readwise.io/access_token](https://readwise.io/access_token).
 - **BookFusion:** press Connect and enter the code at bookfusion.com/device. BookFusion shows the app as "KOReader", because this uses the same connection as BookFusion's KOReader plugin.
+- **calibre:** on Windows only, with calibre installed on the same computer. There is nothing to connect. The highlights show up in calibre's own ebook viewer the next time you open the book there. calibre itself can be open or closed.
 
 ### Limits
 
 - Books with DRM and PDFs that are only page images can't be read. Run text recognition on image PDFs first.
-- BookFusion highlights work for EPUBs, not PDFs.
-- The newer kind of Scanmarker Air is supported. The older kind sends its pictures differently.
+- BookFusion and calibre highlights work for EPUBs, not PDFs.
+- The older kind of Scanmarker Air sends its pictures differently, so the app can't read them.
 
 ## Privacy
 
-Scans are read on your device. Only the highlights you send, and requests for your own books, go to Zotero, Readwise and BookFusion. When it opens, the app also asks GitHub for the number of the newest version. Sign-ins are kept in Windows Credential Manager, or encrypted with Android's key store. The app's page is served to the device itself only, and only to the app's own window.
+Scans are read on your device. Only the highlights that are sent, by you or automatically, and requests for your own books, go to Zotero, Readwise and BookFusion. When it opens, the app also asks GitHub for the number of the newest version. Sign-ins are kept in Windows Credential Manager, or encrypted with Android's key store. The app's page is served to the device itself only, and only to the app's own window.
 
 ## The code
 
 | Folder | What it is |
 | --- | --- |
-| `core` | What Windows and Android share, in Rust: `jbig.rs` unpacks the pen's pictures, `reader.rs` turns them into words, `matcher.rs` finds the words in the book, `zotero.rs`, `readwise.rs` and `bookfusion.rs` talk to those services, `app.rs` joins it all, and `page.html` is what you see. |
+| `core` | What Windows and Android share, in Rust: `jbig.rs` unpacks the pen's pictures, `reader.rs` turns them into words, `matcher.rs` finds the words in the book, `zotero.rs`, `readwise.rs` and `bookfusion.rs` talk to those services, `calibre.rs` runs `calibre.py` inside calibre, `app.rs` joins it all, and `page.html` is what you see. |
 | `desktop` | The Windows app and its installer. |
 | `android` | The Android app: its Java part, and `native`, which joins it to the shared part. |
 | `core/tests`, `tests` | Tests. They use stand-ins for the online services. |
@@ -54,6 +70,6 @@ Build the Android app with `rustup target add aarch64-linux-android`, then `grad
 
 To release a version, change the version in `Cargo.toml` and run the [Build and test](https://github.com/Perlsowisdom/analog-to-digital-highlighter/actions/workflows/build.yml) workflow with Publish ticked, or push a tag with the same number, such as `v1.2.3`. GitHub then builds, tests, signs and publishes it.
 
-Run the tests with `python tools/get_model.py`, `python tools/get_parts.py linux` (or `windows`), and `cargo test --release -p highlighter`.
+Run the tests with `python tools/get_model.py`, `python tools/get_parts.py linux` (or `windows`), and `cargo test --release -p highlighter`. With calibre installed, `python tests/calibre.py PROGRAM` tests that part with a library of its own.
 
-This project isn't connected with Scanmarker, Zotero, Readwise or BookFusion. See the [privacy policy](PRIVACY.md), and [THIRD-PARTY.md](THIRD-PARTY.md) for the software it includes.
+This project isn't connected with Scanmarker, Zotero, Readwise, BookFusion or calibre. See the [privacy policy](PRIVACY.md), and [THIRD-PARTY.md](THIRD-PARTY.md) for the software it includes.

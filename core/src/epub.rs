@@ -100,6 +100,8 @@ pub struct Epub {
     nodes: Vec<Vec<TextNode>>,
     leads: Vec<usize>,
     bases: Vec<String>,
+    /// The name of each section's file.
+    pub files: Vec<String>,
 }
 
 type Zip = zip::ZipArchive<Cursor<Vec<u8>>>;
@@ -172,7 +174,7 @@ fn unpack(zip: &mut Zip) -> Option<(Epub, String, String, Vec<Section>)> {
     let base = folder(&opf_path);
     let titles = contents(zip, &opf, &items, &by_id, spine, base);
 
-    let mut epub = Epub { nodes: Vec::new(), leads: Vec::new(), bases: Vec::new() };
+    let mut epub = Epub { nodes: Vec::new(), leads: Vec::new(), bases: Vec::new(), files: Vec::new() };
     let (mut sections, mut heading) = (Vec::new(), String::new());
     let chapters = opf.nodes[spine].children.iter().filter(|&&r| opf.nodes[r].name == "itemref");
     for (n, &chapter) in chapters.enumerate() {
@@ -192,6 +194,7 @@ fn unpack(zip: &mut Zip) -> Option<(Epub, String, String, Vec<Section>)> {
         sections.push(part.section);
         epub.nodes.push(part.nodes);
         epub.leads.push(part.lead);
+        epub.files.push(path);
         epub.bases.push(format!("/{package_step}/{}", 2 * (n + 1)));
     }
     Some((epub, title, author, sections))
