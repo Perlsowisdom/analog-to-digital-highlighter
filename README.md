@@ -44,7 +44,7 @@ Scans are read on your device. Only the highlights you send, and requests for yo
 | `android` | The Android app. |
 | `tests` | Tests. They use stand-ins for the online services. |
 
-Build the Windows installer with `python desktop/build.py`. It needs [uv](https://docs.astral.sh/uv/) and [NSIS](https://nsis.sourceforge.io), and works on Windows and Linux.
+Build the Windows installer with `pip install onnx==1.24.0`, then `python desktop/build.py`. It needs [uv](https://docs.astral.sh/uv/) and [NSIS](https://nsis.sourceforge.io), and works on Windows and Linux.
 
 Build the Android app with `pip install onnx==1.24.0`, `python tools/get_model.py`, then `gradle assembleRelease` in `android`. It needs JDK 17 or later, the Android SDK and Python 3.13. To sign it, set `ADH_KEYSTORE` and `ADH_KEYSTORE_PASSWORD`.
 
