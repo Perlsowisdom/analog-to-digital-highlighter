@@ -3,7 +3,7 @@ plugins {
     id 'com.chaquo.python'
 }
 
-// The version is the one in core/app.py. 1.2.3 becomes 10203.
+// The version is the one in core/app.py. 1.2.3 becomes 30203: the first builds, before 0.1.0, went up to 10100, and the number may only rise.
 def number = (file('../../core/app.py').text =~ /VERSION = "(\d+)\.(\d+)\.(\d+)"/)[0]
 
 // For trying the app in an emulator: gradle assembleDebug -PforEmulator
@@ -16,7 +16,7 @@ android {
         applicationId 'io.github.perlsowisdom.analogtodigital'
         minSdk 26
         targetSdk 36
-        versionCode number[1].toInteger() * 10000 + number[2].toInteger() * 100 + number[3].toInteger()
+        versionCode 20000 + number[1].toInteger() * 10000 + number[2].toInteger() * 100 + number[3].toInteger()
         versionName "${number[1]}.${number[2]}.${number[3]}"
         ndk { abiFilters(*abis) }
     }
