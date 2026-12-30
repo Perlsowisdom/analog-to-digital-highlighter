@@ -53,6 +53,10 @@ jobs:
           python -m pip install --quiet keyring
           python tests/windows.py $app
           if ($LASTEXITCODE) { exit 1 }
+          choco install calibre -y --no-progress
+          if ($LASTEXITCODE) { exit 1 }
+          python tests/calibre.py "$app\Analog to Digital Highlighter.exe"
+          if ($LASTEXITCODE) { exit 1 }
           Start-Process "$app\Uninstall.exe" -ArgumentList '/S' -Wait
           Start-Sleep 5
           if (Test-Path $app) { Get-ChildItem $app; exit 1 }
