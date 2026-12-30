@@ -599,7 +599,7 @@ function showSettings() {
   };
   const part = (title, ...rows) => el('div', { className: 'stack' }, el('h2', { textContent: title }), el('div', { className: 'group' }, rows.filter(Boolean)));
   const on = pen.state !== 'off';
-  const ways = [[true, 'Automatic'], [false, 'Manual']].map(([value, name]) => el('label', {},
+  const ways = [[false, 'Manual'], [true, 'Automatic']].map(([value, name]) => el('label', {},
     el('input', { type: 'radio', className: 'pick', name: 'sending', checked: automatic === value, 'data-k': 'sending-' + name, onchange: () => setAutomatic(value) }), el('span', {}, icon('check'), name)));
   fill($('options'),
     part('Pen', row('Scanmarker Air', button(on ? 'Disconnect' : 'Connect', () => penSet(!on), '', { 'data-k': 'pen' }), pen.why || penWords()),
@@ -785,7 +785,7 @@ async function connectBookFusion(box, says, done) {
 // ---- sending by itself: only what is certain, and only once the scanning pauses, because the next line can still belong to the last highlight ----
 
 const PAUSE = 15;       // seconds
-let automatic = store.get('sending') !== 'manual';
+let automatic = store.get('sending') === 'automatic';
 const byItself = h => automatic && sendable(h) && h.certain && !h.failed;
 function setAutomatic(on) {
   automatic = on; store.set('sending', on ? 'automatic' : 'manual');
