@@ -65,3 +65,13 @@ chaquopy {
 dependencies {
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
 }
+
+// Parts of numpy that nothing here uses: about 5 MB of the download.
+tasks.configureEach { task ->
+    if (task.name ==~ /install.*PythonRequirements/) task.doLast {
+        def numpy = fileTree(layout.buildDirectory.dir('python/pip')) {
+            include '**/numpy/**/tests/**', '**/numpy/random/**', '**/numpy/f2py/**', '**/numpy/typing/**', '**/numpy/**/*.pyi'
+        }
+        delete numpy
+    }
+}

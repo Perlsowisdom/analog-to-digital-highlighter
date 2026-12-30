@@ -46,7 +46,7 @@ Scans are read on your device. Only the highlights you send, and requests for yo
 
 Build the Windows installer with `python desktop/build.py`. It needs [uv](https://docs.astral.sh/uv/) and [NSIS](https://nsis.sourceforge.io), and works on Windows and Linux.
 
-Build the Android app with `python tools/get_model.py`, then `gradle assembleRelease` in `android`. It needs JDK 17 or later, the Android SDK and Python 3.13. To sign it, set `ADH_KEYSTORE` and `ADH_KEYSTORE_PASSWORD`.
+Build the Android app with `pip install onnx==1.24.0`, `python tools/get_model.py`, then `gradle assembleRelease` in `android`. It needs JDK 17 or later, the Android SDK and Python 3.13. To sign it, set `ADH_KEYSTORE` and `ADH_KEYSTORE_PASSWORD`.
 
 To release a version, change `VERSION` in `core/app.py` and run the [Build and test](https://github.com/Perlsowisdom/analog-to-digital-highlighter/actions/workflows/build.yml) workflow with Publish ticked, or push a tag with the same number, such as `v1.2.3`. GitHub then builds, tests, signs and publishes it.
 
