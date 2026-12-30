@@ -130,6 +130,18 @@ try:
     places = {(h["start_cfi"], h["end_cfi"]) for h in kept}
     twice = [(f"/2/4[b]/{p}/1:0", f"/2/4[b]/{p}/1:21") for p in (14, 16)]
     assert places == {*EXPECTED.values(), *twice}, kept
+
+    # A note written after the highlight was sent
+    def first():
+        return inside(f"from calibre.gui2.viewer.integration import *\nanswer = load_annotations_map_from_library(get_book_library_details({book['id']!r}))")["highlight"][0]
+
+    again = next(i for i in items if i["quote"] == first()["highlighted_text"])
+    late = lambda text, was: send([dict(again, note=text, was=was)])
+    assert late("better", "a note é") == ["noted"] and first()["notes"] == "better"
+    assert late("better", "a note é") == ["already"]
+    assert late("mine", "what the app sent before") == ["noted"]
+    assert first()["notes"] == "better\nmine", "a note from calibre is lost"
+    assert late("", "better\nmine") == ["noted"] and "notes" not in first()
 finally:
     app.terminate()
     app.wait()

@@ -146,7 +146,7 @@ def send(ask):
         return [h for h in load_annotations_map_from_library(details).get('highlight', ()) if not h.get('removed')]
 
     place = lambda h: (h.get('spine_name'), h.get('start_cfi'), h.get('end_cfi'))
-    there = set(map(place, kept()))
+    there = {place(h): h for h in kept()}
     rows, new, pages = [], [], {}
     with TemporaryDirectory('_highlighter') as folder:
         opf = extract_book(ask['id'], folder, log=default_log, only_input_plugin=True)[1]
@@ -173,17 +173,26 @@ def send(ask):
                 highlight['notes'] = item['note']
             if item['chapter']:
                 highlight['toc_family_titles'] = [item['chapter']]
-            if place(highlight) in there:
-                rows.append('already')
-                continue
-            there.add(place(highlight))
-            rows.append(highlight['uuid'])
+            old = there.get(place(highlight))
+            if old:
+                note, had = item['note'], old.get('notes') or ''
+                if item.get('was') is None or had == note:
+                    rows.append('already')
+                    continue
+                if had and had != item['was']:          # what was written in calibre itself stays
+                    note = had if note in had else f'{had}\n{note}'
+                highlight = dict(old, notes=note, timestamp=highlight['timestamp'])
+                if not note:
+                    del highlight['notes']
+            there[place(highlight)] = highlight
+            rows.append((highlight, 'noted' if old else 'sent'))
             new.append((highlight, now.timestamp()))
         container = None
     if new:
         save_annotations_list_to_library(details, new)
-        ids = {h['uuid'] for h in kept()}
-        rows = [row if row in ('lost', 'already') else 'sent' if row in ids else 'failed' for row in rows]
+        notes = {h['uuid']: h.get('notes') for h in kept()}
+        done = lambda h: h['uuid'] in notes and notes[h['uuid']] == h.get('notes')
+        rows = [row if isinstance(row, str) else row[1] if done(row[0]) else 'failed' for row in rows]
     return {'rows': rows}
 
 

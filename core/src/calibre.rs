@@ -106,6 +106,7 @@ impl Calibre {
                 "exact": section.raw[span.start..span.end].iter().collect::<String>(),
                 "quote": book.quote(span),
                 "note": item.note,
+                "was": item.was,
                 "chapter": section.title,
             }))
         });
@@ -122,6 +123,7 @@ impl Calibre {
         for ((row, _), result) in asked.zip(results) {
             row.0 = match result.as_str() {
                 Some("sent") => "sent",
+                Some("noted") => "noted",
                 Some("already") => "already",
                 Some("lost") => "lost",
                 _ => "failed",
