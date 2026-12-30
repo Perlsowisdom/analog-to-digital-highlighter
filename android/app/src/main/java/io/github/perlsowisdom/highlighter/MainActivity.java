@@ -33,6 +33,9 @@ public class MainActivity extends Activity {
         wait.setGravity(android.view.Gravity.CENTER);
         setContentView(wait);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);      // the pen needs the app open
+        if (android.os.Build.VERSION.SDK_INT >= 33)         // Android 16 and later no longer call onBackPressed
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         if (!PenLink.allowed(this)) requestPermissions(PenLink.permissions(), BLUETOOTH);
         new Thread(() -> {
             try {
@@ -118,7 +121,19 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        moveTaskToBack(true);               // keeps the book and the scans
+        back();
+    }
+
+    /** One screen back, and from the first one out of the app, which keeps the book and the scans. */
+    private void back() {
+        if (web == null) {
+            moveTaskToBack(true);
+            return;
+        }
+        // The page knows its own screens. WebView.canGoBack leaves out those that opened without a tap.
+        web.evaluateJavascript("typeof at === 'object' && at.depth > 0 && (back(), true)", went -> {
+            if (!"true".equals(went)) moveTaskToBack(true);
+        });
     }
 
     @Override protected void onDestroy() {

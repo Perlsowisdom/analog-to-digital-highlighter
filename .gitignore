@@ -6,3 +6,5 @@ build/
 local.properties
 *.keystore
 *.jks
+/target/
+/parts/

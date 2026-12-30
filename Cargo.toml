@@ -1,0 +1,19 @@
+[workspace]
+members = ["core", "desktop", "android/native"]
+
+resolver = "2"
+
+# The version of the app, everywhere.
+[workspace.package]
+version = "0.3.0"
+edition = "2021"
+publish = false
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+
+[profile.dev]
+opt-level = 1

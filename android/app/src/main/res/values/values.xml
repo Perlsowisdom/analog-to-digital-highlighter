@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="name">Analog to Digital Highlighter</string>
     <color name="icon_ground">#1F3A5F</color>
     <bool name="day">true</bool>
+    <color name="page">#FFFFFF</color>
     <style name="Theme" parent="android:Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:statusBarColor">@color/page</item>
+        <item name="android:navigationBarColor">@color/page</item>
         <item name="android:windowLightStatusBar">@bool/day</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">@bool/day</item>
     </style>
 </resources>

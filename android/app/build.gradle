@@ -1,13 +1,12 @@
 plugins {
     id 'com.android.application'
-    id 'com.chaquo.python'
 }
 
-// The version is the one in core/app.py. 1.2.3 becomes 30203: the first builds, before 0.1.0, went up to 10100, and the number may only rise.
-def number = (file('../../core/app.py').text =~ /VERSION = "(\d+)\.(\d+)\.(\d+)"/)[0]
+// The version is the one in Cargo.toml. 1.2.3 becomes 30203: the first builds, before 0.1.0, went up to 10100, and the number may only rise.
+def number = (file('../../Cargo.toml').text =~ /(?m)^version = "(\d+)\.(\d+)\.(\d+)"/)[0]
 
 // For trying the app in an emulator: gradle assembleDebug -PforEmulator
-def abis = project.hasProperty('forEmulator') ? ['x86_64'] : ['arm64-v8a']
+def platform = project.hasProperty('forEmulator') ? 'emulator' : 'android'
 
 android {
     namespace 'io.github.perlsowisdom.highlighter'
@@ -18,7 +17,6 @@ android {
         targetSdk 36
         versionCode 20000 + number[1].toInteger() * 10000 + number[2].toInteger() * 100 + number[3].toInteger()
         versionName "${number[1]}.${number[2]}.${number[3]}"
-        ndk { abiFilters(*abis) }
     }
     // The key that signs a release stays outside the code.
     def keyFile = System.getenv('ADH_KEYSTORE')
@@ -40,38 +38,18 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    sourceSets { main { assets.srcDirs = ['src/main/assets', '../../model'] } }
+    sourceSets {
+        main {
+            jniLibs.srcDirs = ["../../parts/$platform-app/lib"]
+            assets.srcDirs = ["../../parts/$platform-app/assets"]
+        }
+    }
     // A smaller download, for some more room on the phone.
     packaging { jniLibs { useLegacyPackaging true } }
 }
 
-chaquopy {
-    defaultConfig {
-        version '3.13'
-        if (System.getenv('ADH_PYTHON')) buildPython System.getenv('ADH_PYTHON')
-        pip {
-            install 'numpy==2.6.0'
-            // PyPI has PDFium for phones only. Give a wheel for the emulator with -PpdfiumWheel=file
-            if (project.hasProperty('pdfiumWheel')) install project.property('pdfiumWheel')
-            else if (!project.hasProperty('forEmulator')) install 'pypdfium2==5.16.1'
-        }
-        // These read files that lie beside them.
-        pyc { src false }
-        extractPackages 'pypdfium2', 'pypdfium2_raw'
-    }
-    sourceSets { getByName('main') { srcDirs = ['src/main/python', '../../core'] } }
+// The shared part in Rust, and the libraries it uses
+tasks.register('buildNative', Exec) {
+    commandLine(System.getenv('ADH_PYTHON') ?: 'python3', '../../tools/build_android.py', platform)
 }
-
-dependencies {
-    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
-}
-
-// Parts of numpy that nothing here uses: about 5 MB of the download.
-tasks.configureEach { task ->
-    if (task.name ==~ /install.*PythonRequirements/) task.doLast {
-        def numpy = fileTree(layout.buildDirectory.dir('python/pip')) {
-            include '**/numpy/**/tests/**', '**/numpy/random/**', '**/numpy/f2py/**', '**/numpy/typing/**', '**/numpy/**/*.pyi'
-        }
-        delete numpy
-    }
-}
+tasks.named('preBuild') { dependsOn 'buildNative' }

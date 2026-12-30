@@ -16,7 +16,7 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-/** The sign-ins, encrypted with a key that never leaves the phone's key store. */
+/** The sign-ins, encrypted with a key that never leaves the phone's key store. Rust calls get and put. */
 public class Secrets {
     private static final String KEY = "sign-ins", HOW = "AES/GCM/NoPadding";
     private final SharedPreferences kept;

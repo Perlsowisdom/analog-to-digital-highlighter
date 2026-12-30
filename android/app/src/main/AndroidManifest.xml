@@ -17,9 +17,10 @@
         android:largeHeap="true"
         android:networkSecurityConfig="@xml/network"
         android:theme="@style/Theme">
+        <!-- The page adapts itself. If Android opened the window anew, the page would lose its place. -->
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale"
+            android:configChanges="mcc|mnc|locale|layoutDirection|touchscreen|navigation|colorMode|fontWeightAdjustment|grammaticalGender|assetsPaths|orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
