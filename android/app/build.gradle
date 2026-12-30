@@ -13,7 +13,7 @@ android {
     namespace 'io.github.perlsowisdom.highlighter'
     compileSdk 36
     defaultConfig {
-        applicationId 'io.github.perlsowisdom.highlighter'
+        applicationId 'io.github.perlsowisdom.analogtodigital'
         minSdk 26
         targetSdk 36
         versionCode number[1].toInteger() * 10000 + number[2].toInteger() * 100 + number[3].toInteger()

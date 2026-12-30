@@ -19,7 +19,8 @@ from pathlib import Path
 import websockets
 
 DATA = Path(__file__).resolve().parent / "data"
-NAME = "io.github.perlsowisdom.highlighter"
+NAME = "io.github.perlsowisdom.analogtodigital"
+CODE = "io.github.perlsowisdom.highlighter"
 SLOW = float(os.environ.get("SLOW", 1))         # for an emulator without a hardware boost
 PASSAGE = "twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and"
 
@@ -31,7 +32,7 @@ def adb(*args, **kw):
 async def main():
     print(adb("install", "-r", "-g", sys.argv[1]))
     adb("logcat", "-c")
-    adb("shell", "am", "start", "-n", f"{NAME}/.MainActivity")
+    adb("shell", "am", "start", "-n", f"{NAME}/{CODE}.MainActivity")
     direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     begun, page = time.time(), None
     while not page:
@@ -81,7 +82,7 @@ async def main():
             for n in (1, 2, 3):
                 scan = base64.b64encode((DATA / f"left{n}.scan").read_bytes()).decode()
                 begun = time.time()
-                adb("shell", "am", "broadcast", "-n", f"{NAME}/.PretendPen", "--es", "scan", scan)
+                adb("shell", "am", "broadcast", "-n", f"{NAME}/{CODE}.PretendPen", "--es", "scan", scan)
                 await until(f"$('scans').value.trim().split('\\n').filter(Boolean).length >= {n}")
                 print(name, "scan", n, "read after", round(time.time() - begun, 2), "s")
             print("reading took", await run("return (await ask('pen_status')).lines.map(l => l.took)"))

@@ -74,7 +74,7 @@ jobs:
           KEYSTORE: ${{ secrets.ADH_KEYSTORE_BASE64 }}
           ADH_KEYSTORE_PASSWORD: ${{ secrets.ADH_KEYSTORE_PASSWORD }}
           # The certificate registered in the Android Developer Console
-          CERTIFICATE: 3b4674063988f6e32f638bba138723fa6d7d9127d9ed58a69ad181031ab266ce
+          CERTIFICATE: d4f96255d095974aaadf675802e5fd879b14a7d058dfa4e6a9090ff0c9daccff
         run: |
           if [ -n "$KEYSTORE" ]; then
             echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/adh.keystore"
@@ -140,7 +140,7 @@ jobs:
       - uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJson: ${{ steps.google.outputs.credentials_file_path }}
-          packageName: io.github.perlsowisdom.highlighter
+          packageName: io.github.perlsowisdom.analogtodigital
           releaseFiles: '*.aab'
           track: ${{ vars.PLAY_TRACK || 'internal' }}
           status: ${{ vars.PLAY_STATUS || 'completed' }}

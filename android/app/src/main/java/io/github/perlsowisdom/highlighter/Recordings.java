@@ -14,7 +14,7 @@ import java.io.FileNotFoundException;
 
 /** Hands the saved pen recording, and nothing else, to the app the person shares it with. */
 public class Recordings extends ContentProvider {
-    static final Uri ADDRESS = Uri.parse("content://io.github.perlsowisdom.highlighter.recordings/pen-recording.json");
+    static final Uri ADDRESS = Uri.parse("content://io.github.perlsowisdom.analogtodigital.recordings/pen-recording.json");
 
     static File file(Context context) {
         return new File(context.getCacheDir(), "pen-recording.json");

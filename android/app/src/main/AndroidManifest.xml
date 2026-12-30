@@ -30,7 +30,7 @@
         </activity>
         <provider
             android:name=".Recordings"
-            android:authorities="io.github.perlsowisdom.highlighter.recordings"
+            android:authorities="io.github.perlsowisdom.analogtodigital.recordings"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>
