@@ -539,7 +539,7 @@ $('type').onclick = () => openSheet('type');
 
 // ---- the pen ----
 
-let pen = { state: 'off', why: '', scans: 0, hand: 'left', reading: false }, penSeen = null, penNews = -1, penTimer, penTrouble = '';
+let pen = { state: 'off', battery: null, why: '', scans: 0, hand: 'left', reading: false }, penSeen = null, penNews = -1, penTimer, penTrouble = '';
 async function penLook() {
   clearTimeout(penTimer);
   try {
@@ -553,15 +553,17 @@ async function penLook() {
     penSeen = p.read; penNews = p.version;
     showPen();
     if (!$('empty').hidden) showEmpty();
-    if (at.screen === 'settings' && ['state', 'why', 'hand', 'scans'].some(k => before[k] !== p[k])) showSettings();
+    if (at.screen === 'settings' && ['state', 'why', 'hand', 'scans', 'battery'].some(k => JSON.stringify(before[k]) !== JSON.stringify(p[k]))) showSettings();
     penTimer = setTimeout(penLook, 0);         // the answer comes as soon as there is news
   } catch (e) { penTrouble = e.message; showPen(); penTimer = setTimeout(penLook, 3000); }
 }
-const penWords = () => pen.state === 'connected' ? pen.reading ? 'Reading…' : 'Pen connected' : pen.state === 'looking' ? 'Looking for your pen…' : 'Pen not connected';
+const penLow = () => pen.state === 'connected' && !!pen.battery && pen.battery.level <= 15 && !pen.battery.charging;
+const penCharge = () => !pen.battery ? 'Pen connected' : penLow() ? `Pen battery low, ${pen.battery.level}%` : `Pen connected · ${pen.battery.level}% battery` + (pen.battery.charging ? ', charging' : '');
+const penWords = () => pen.state === 'connected' ? pen.reading ? 'Reading…' : penCharge() : pen.state === 'looking' ? 'Looking for your pen…' : 'Pen not connected';
 function showPen() {
   const on = pen.state === 'connected', says = $('penSays'), text = penWords();
   says.hidden = !work;
-  if (says.textContent !== text) { says.className = 'small line ' + (on ? 'good' : 'soft'); says.replaceChildren(...[on && icon('check'), text].filter(Boolean)); }
+  if (says.textContent !== text) { says.className = 'small line ' + (penLow() ? 'error' : on ? 'good' : 'soft'); says.replaceChildren(...[on && icon(penLow() ? 'warn' : 'check'), text].filter(Boolean)); }
   // With highlights on the screen there is no other place that says what is wrong with the pen.
   const some = !!work && work.hits.some(h => !h.gone), why = penTrouble || work && some && work.why || (some && !on ? pen.why || (pen.state === 'off' ? 'The pen is off.' : '') : '');
   const box = $('trouble');
@@ -595,7 +597,7 @@ function showSettings() {
   const part = (title, ...rows) => el('div', { className: 'stack' }, el('h2', { textContent: title }), el('div', { className: 'group' }, rows.filter(Boolean)));
   const on = pen.state !== 'off';
   fill($('options'),
-    part('Pen', row('Scanmarker Air', button(on ? 'Disconnect' : 'Connect', () => penSet(!on), '', { 'data-k': 'pen' }), pen.why || penWords()),
+    part('Pen', row('Scanmarker Air', button(on ? 'Disconnect' : 'Connect', () => penSet(!on), '', { 'data-k': 'pen' }), pen.why || penWords(), penLow() ? 'error' : 'soft'),
       el('div', { className: 'block', role: 'radiogroup', ariaLabel: 'Hand you scan with' }, el('span', { className: 'name', textContent: 'Hand you scan with' }), el('div', { className: 'hands' }, hands))),
     part('Your apps', apps.map(appRow)),
     part('Help', pen.scans > 0 && el('button', { type: 'button', className: 'item', 'data-k': 'save', onclick: saveRecording }, el('span', { className: 'grow name', textContent: 'Save a pen recording' }), icon('go')),
