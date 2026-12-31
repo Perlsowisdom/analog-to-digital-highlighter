@@ -84,6 +84,7 @@ label.field { display:grid; gap:4px; font-weight:600 }
 .item[aria-current=true] { background:var(--soft) }
 .item[aria-current=true] .soft { color:var(--fg) }
 .item > .button { margin-right:-8px }
+.item > .good:last-child { margin-right:30px }   /* in line with the rows that have an arrow */
 .block { display:grid; gap:8px; padding:12px 16px 16px }
 .stack { display:flex; flex-direction:column; gap:8px }
 .stack:empty { display:none }
@@ -114,7 +115,11 @@ label.field { display:grid; gap:4px; font-weight:600 }
 #send-bar .icon { width:var(--big); height:var(--big) }
 
 /* Highlights */
-#typed { padding:8px 16px 0 } #typed textarea { min-height:var(--big); height:var(--big); resize:none }
+#typed { margin:8px 16px 0; background:var(--panel); border-radius:16px; padding:4px 16px 12px }
+#typed:has(textarea:placeholder-shown) { position:absolute; opacity:0; pointer-events:none }
+.item > .help { margin-left:-12px }
+#typed .head { min-height:var(--tap) }
+#typed textarea { font:var(--l)/1.5 var(--reading); min-height:0; height:auto; field-sizing:content; padding:0; border:0; outline:0; background:none; resize:none }
 #hits { display:grid; gap:12px; margin-top:12px }
 .hit { background:var(--panel); border-radius:16px; padding:4px 16px 12px }
 .hit .head { min-height:var(--tap) }
@@ -126,6 +131,7 @@ label.field { display:grid; gap:4px; font-weight:600 }
 .hit .noted { display:block; width:100%; text-align:left; background:var(--bg); border-radius:12px; padding:8px 12px; margin-top:8px; min-height:var(--tap); white-space:pre-wrap }
 .badge { display:flex; align-items:center; gap:4px; font-size:var(--s); font-weight:600; color:var(--warn); background:var(--warn-bg); border-radius:8px; padding:4px 8px }
 .badge.sent { color:var(--ok); background:var(--ok-bg) }
+.badge.wait { color:var(--muted); background:var(--well) }
 .badge svg { width:14px; height:14px }
 
 /* Sheets */
@@ -136,8 +142,7 @@ dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outli
 .choice { display:flex; gap:12px; padding:12px 16px; border-radius:16px; background:var(--panel); cursor:pointer }
 .choice:has(:checked) { background:var(--soft) }
 .choice:has(:checked) .soft,.choice:has(:checked) .words { color:var(--fg) }
-.item.pen { cursor:pointer } .item.pen + .item.pen { border-top:1px solid var(--line) }
-.choice input,.item.pen input { width:20px; height:20px; margin:2px 0 0; flex:none; accent-color:var(--accent) }
+.choice input { width:20px; height:20px; margin:2px 0 0; flex:none; accent-color:var(--accent) }
 .round { width:32px; height:32px; border-radius:50%; display:grid; place-items:center; flex:none; background:var(--well) }
 .round svg { width:18px; height:18px }
 .round.good { background:var(--ok-bg) } .round.warn { background:var(--warn-bg); color:var(--warn) }
@@ -149,12 +154,13 @@ dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outli
 
 /* A computer or tablet has room for the books beside the highlights. A phone held sideways doesn't. */
 @media (min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine) {
-  body { display:grid; grid-template-columns:clamp(260px,30%,360px) minmax(0,1fr) }
+  body { display:grid; grid-template-columns:clamp(328px,32%,360px) minmax(0,1fr) }
   #books { display:flex; background:var(--panel) }
   #books h1 { font-size:1.25rem }
   #books .top { padding-top:24px }
   #books .search { background:var(--bg) }
   #books .group { background:none }
+  .chips { gap:4px } .chips button { padding:4px 12px }
   #book,[data-screen=books] #book { display:flex }
   [data-screen=settings] #book,#book .back,#book .gear { display:none }
   #book .bar { padding:24px 32px 12px; border:0 }
@@ -163,7 +169,7 @@ dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outli
   #settings .bar { padding:20px 24px 8px }
   #hits,#settings .scroll > * { max-width:46rem; width:100% }
   .note-bar { margin:0 32px; border-radius:12px }
-  #typed { padding:0 32px } #typed textarea { max-width:46rem }
+  #typed { margin:0 32px; max-width:46rem }
   #send-bar { padding:12px 32px 16px }
   #send-bar .main { flex:none; min-width:240px }
   dialog { margin:auto; width:480px; padding:24px; border-radius:24px }
@@ -199,7 +205,7 @@ dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outli
     <button class="icon gear" data-go="settings" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
   </div>
   <div class="note-bar" id="trouble" role="alert" hidden></div>
-  <div id="typed" hidden><textarea id="line" rows="1" placeholder="Your pen's text comes in here" aria-label="Text from your pen" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></div>
+  <div id="typed" hidden><div class="head"><span class="small soft">Reading…</span></div><textarea id="line" rows="1" tabindex="-1" inputmode="none" placeholder="Your pen's text comes in here" aria-label="Text from your pen" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></div>
   <div class="empty" id="empty"></div>
   <div class="scroll" id="list" hidden><p id="count" class="small soft" role="status"></p><div id="hits"></div></div>
   <div id="send-bar" hidden><button class="button main" id="send"></button><button class="icon well" id="type" aria-label="Type a line"><svg><use href="#i-keys"/></svg></button></div>
@@ -227,6 +233,8 @@ dialog h2 { font-size:var(--xl); font-weight:700; line-height:1.2; flex:1; outli
   <symbol id="i-keys" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
   <symbol id="i-again" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-5l2 2"/><path d="M19 4v5h-5"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.4 2.2c-.7.4-1.1.8-1.1 1.7M12 16.4v.1"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h12"/></symbol>
 </defs></svg>
 
@@ -291,14 +299,14 @@ const back = () => { if (at.depth) history.back(); else show({ screen: 'books', 
 const openSheet = (sheet, args = {}, replace) => go({ sheet, args }, replace);
 function show(next) {
   const same = at.sheet === next.sheet && JSON.stringify(at.args) === JSON.stringify(next.args);
-  if (next.sheet && (!sheets[next.sheet] || 'hit' in (next.args || {}) && !hitOf(next.args.hit) || !work && !['connect', 'connected'].includes(next.sheet))) next = { ...next, sheet: undefined };
+  if (next.sheet && (!sheets[next.sheet] || 'hit' in (next.args || {}) && !hitOf(next.args.hit) || !work && !['connect', 'connected', 'pen', 'automatic'].includes(next.sheet))) next = { ...next, sheet: undefined };
   at = next;
   document.body.dataset.screen = at.screen;
   if (at.screen === 'books') { showLast(); showBooks(); }
   if (at.screen === 'settings') showSettings();
   if (at.screen === 'book') showBook();
   const box = $('sheet');
-  if (!at.sheet) { if (box.open) box.close(); box.replaceChildren(); return; }
+  if (!at.sheet) { if (box.open) box.close(); box.replaceChildren(); listen(phone); return; }
   if (same && box.open) return;
   drawSheet();
   if (!box.open) box.showModal();
@@ -338,6 +346,8 @@ function toast(text, label, act) {
 // ---- books ----
 
 const lists = {}, loading = {}, ready = {};
+// calibre isn't on every computer. Without it, the app only says so in the settings.
+const absent = app => app === 'calibre' && !!ready.calibre && !ready.calibre.ready;
 let source = sources.includes(store.get('source')) ? store.get('source') : 'zotero';
 let opening = null, trouble = null;     // the book being opened, and the one that didn't open: { key, why }
 const plain = s => (s || '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -349,7 +359,10 @@ async function load(where, again) {
   if (!loading[where] || again) loading[where] = ask('books', { from: where, again: !!again }).then(all => lists[where] = all).finally(() => delete loading[where]);
   return loading[where];
 }
-async function checkApps() { Object.assign(ready, await ask('status')); }
+async function checkApps() {
+  Object.assign(ready, await ask('status'));
+  if (absent(source)) { source = 'zotero'; showBooks(); } else showSources();
+}
 
 function bookRow(b, caption) {
   const key = keyOf(b), bad = trouble?.key === key;
@@ -365,9 +378,12 @@ function showLast() {
   $('waiting').hidden = !waiting.length;
   $('waiting').textContent = `${many(waiting.length, 'line')} scanned. Choose the book.`;
 }
-async function showBooks(again) {
-  fill($('sources'), sources.map(s => el('button', { type: 'button', ariaPressed: String(s === source), 'data-k': s,
+function showSources() {
+  fill($('sources'), sources.filter(s => s !== 'calibre' || s === source || ready.calibre?.ready).map(s => el('button', { type: 'button', ariaPressed: String(s === source), 'data-k': s,
     onclick: () => { source = s; store.set('source', s); showBooks(); } }, icon('check'), names[s])));
+}
+async function showBooks(again) {
+  showSources();
   const where = source, box = $('all');
   const head = more => el('div', { className: 'head' }, el('h2', { className: 'grow', textContent: 'All books' }), more);
   const stuck = (why, label, act) => fill(box, head(), el('p', { className: 'soft', textContent: why }), el('div', {}, button(label, act, 'large')));
@@ -537,11 +553,11 @@ function card(h) {
     label = p.label; words = [quoted(p)];
     if (h.sent) mark = badge('check', 'Sent', 'sent');
     else if (h.failed) mark = badge('warn', 'Not sent');
-    else if (byItself(h) && !work.held && apps.some(app => ready[app]?.ready)) mark = badge('go', 'Sends soon', 'sent');
+    else if (byItself(h) && !work.held && apps.some(app => ready[app]?.ready)) mark = badge('clock', 'Sending soon', 'wait');
     if (h.sent && h.noteFailed) mark = badge('warn', 'Note not sent');
     if (h.note) words.push(el('button', { type: 'button', className: 'noted', textContent: h.note, ariaLabel: 'Edit note: ' + h.note, ...k('note'), onclick: () => openSheet('note', { hit }) }));
     else acts.push(button('Add note', () => openSheet('note', { hit }), 'plain', k('note'), 'note'));
-    if (h.sent && h.noteFailed) acts.push(button('Send the note again', () => { h.noteFailed = false; sendNotes(work); showBook(); }, 'plain', k('again')));
+    if (h.sent && h.noteFailed) acts.push(button('Send the note again', () => { h.noteFailed = false; sendNotes(work); showBook(); }, '', k('again')));
     if (!h.sent && h.places.length > 1) acts.push(button('Change the place', () => openSheet('check', { hit }), 'plain', k('place')));
   }
   return el('article', { className: 'hit' }, el('div', { className: 'head' }, el('span', { className: 'grow small soft', textContent: label }), mark,
@@ -554,9 +570,9 @@ $('type').onclick = () => openSheet('type');
 // ---- the pen ----
 
 // air: the app connects to it. types: it types its text like a keyboard. files: it saves text files.
-const penKinds = { air: ['Scanmarker Air', 'The app connects to it over Bluetooth.'],
-  types: ['A pen that types', 'It types what you scan, like a keyboard. Many C-Pens do.'],
-  files: ['A pen that saves text files', 'C-Pen Reader, Scanmarker Pro and Pal, IRISPen Reader 8 and others.'] };
+const penKinds = { air: ['Scanmarker Air', ''],
+  types: ['Pen that types', 'Many C-Pens'],
+  files: ['Pen that saves files', 'C-Pen Reader, Scanmarker Pro, IRISPen Reader'] };
 let penKind = store.get('penKind');
 if (!Object.hasOwn(penKinds, penKind)) penKind = 'air';
 let pen = { state: 'off', battery: null, why: '', scans: 0, hand: 'left', reading: false }, penSeen = null, penNews = -1, penTimer, penTrouble = '';
@@ -594,6 +610,7 @@ function showPen() {
     some && !penTrouble && work.why && button('Try again', () => look()),
     some && !penTrouble && !work.why && work.held && button('Send…', () => openSheet('send')));
   box.dataset.why = why ? pen.state + why : '';
+  listen();
 }
 async function penSet(on) {
   penTrouble = '';
@@ -619,6 +636,10 @@ function typed() {
   if ($('line').value.includes('\n')) takeTyped(); else typedTimer = setTimeout(takeTyped, 1000);
 }
 $('line').oninput = typed;
+// Some pens type through an on-screen keyboard of their own, which only writes in a text box that has the focus.
+function listen(always) {
+  if (penKind === 'types' && at.screen === 'book' && work && !$('sheet').open && (always || document.activeElement === document.body)) $('line').focus({ preventScroll: true });
+}
 const takesText = e => e.matches?.('textarea,input:not([type=radio],[type=checkbox],[type=file])');
 // The pen's text gets in wherever the focus is, unless that is where a person writes.
 document.addEventListener('keydown', e => {
@@ -668,24 +689,21 @@ function showSettings() {
       onchange: () => { pen.hand = value; ask('pen_hand', { hand: value }).catch(e => { penTrouble = e.message; showPen(); }); } }), el('span', {}, icon('check'), name)));
   const appRow = app => {
     if (!(app in ready)) return row(names[app], el('span', { className: 'soft', textContent: 'Checking…' }));
-    const connected = [el('span', { className: 'line good' }, icon('check'), 'Connected')];
+    const connected = el('span', { className: 'line good' }, icon('check'), 'Connected');
+    if (absent(app)) return row(names[app], el('span', { className: 'soft', textContent: 'Not installed' }));
     if (here(app))
-      return ready[app].ready ? row(names[app], connected[0]) : row(names[app], button('Try again', recheck, '', { 'data-k': app, ariaLabel: 'Try again: ' + names[app] }), ready[app].why, app === 'zotero' ? 'error' : 'soft');
+      return ready[app].ready ? row(names[app], connected) : row(names[app], button('Try again', recheck, '', { 'data-k': app, ariaLabel: 'Try again: ' + names[app] }), ready[app].why, app === 'zotero' ? 'error' : 'soft');
     if (!ready[app].ready) return row(names[app], button('Connect', () => openSheet('connect', { app }), '', { 'data-k': app, ariaLabel: 'Connect ' + names[app] }));
     return el('button', { type: 'button', className: 'item', 'data-k': app, onclick: () => openSheet('connected', { app }) }, el('span', { className: 'grow name', textContent: names[app] }), connected, icon('go'));
   };
   const part = (title, ...rows) => el('div', { className: 'stack' }, el('h2', { textContent: title }), el('div', { className: 'group' }, rows.filter(Boolean)));
   const on = pen.state !== 'off';
-  const ways = [[false, 'Manual'], [true, 'Automatic']].map(([value, name]) => el('label', {},
-    el('input', { type: 'radio', className: 'pick', name: 'sending', checked: automatic === value, 'data-k': 'sending-' + name, onchange: () => setAutomatic(value) }), el('span', {}, icon('check'), name)));
   fill($('options'),
-    part('Pen', el('div', { role: 'radiogroup', ariaLabel: 'Pen' }, Object.entries(penKinds).map(([value, [name, about]]) => el('label', { className: 'item pen' },
-      el('input', { type: 'radio', name: 'penKind', value, checked: penKind === value, 'data-k': 'pen-' + value, onchange: () => choosePen(value) }),
-      el('span', { className: 'grow' }, el('span', { className: 'name', textContent: name }), el('span', { className: 'small soft', textContent: about }))))),
+    part('Pen', el('button', { type: 'button', className: 'item', 'data-k': 'kind', onclick: () => openSheet('pen') }, el('span', { className: 'grow name', textContent: 'Kind of pen' }), el('span', { className: 'soft', textContent: penKinds[penKind][0] }), icon('go')),
       penKind === 'air' && row('Connection', button(on ? 'Disconnect' : 'Connect', () => penSet(!on), '', { 'data-k': 'pen' }), pen.why || penWords(), penLow() ? 'error' : 'soft'),
       penKind === 'air' && el('div', { className: 'block', role: 'radiogroup', ariaLabel: 'Hand you scan with' }, el('span', { className: 'name', textContent: 'Hand you scan with' }), el('div', { className: 'hands' }, hands))),
-    part('Sending', el('div', { className: 'block', role: 'radiogroup', ariaLabel: 'Sending' }, el('div', { className: 'hands' }, ways),
-      el('p', { className: 'small soft', textContent: automatic ? `A highlight is sent ${PAUSE} seconds after your last scan if the app is certain where it goes. The others wait until you press Send.` : 'Nothing is sent until you press Send.' }))),
+    part('Sending', el('div', { className: 'item' }, el('span', { className: 'name', textContent: 'Send automatically' }), el('button', { type: 'button', className: 'icon soft help', 'data-k': 'about', ariaLabel: 'About sending automatically', onclick: () => openSheet('automatic') }, icon('help')), el('span', { className: 'grow' }),
+      el('label', { className: 'switch' }, el('input', { type: 'checkbox', role: 'switch', className: 'pick', checked: automatic, 'data-k': 'sending', ariaLabel: 'Send automatically', onchange: e => setAutomatic(e.target.checked) }), el('span')))),
     part('Your apps', apps.map(appRow)),
     part('Help', pen.scans > 0 && el('button', { type: 'button', className: 'item', 'data-k': 'save', onclick: saveRecording }, el('span', { className: 'grow name', textContent: 'Save a pen recording' }), icon('go')),
       el('a', { className: 'item', href: 'https://github.com/Perlsowisdom/analog-to-digital-highlighter/blob/main/PRIVACY.md', target: '_blank', rel: 'noopener' }, el('span', { className: 'grow name', textContent: 'Privacy' }), icon('go')),
@@ -729,6 +747,15 @@ const remember = w => store.set('to:' + w.key, w.to);
 const going = (w, app) => ready[app]?.ready && w.to[app]?.on && w.to[app].id !== null && w.to[app].id !== undefined;
 
 const sheets = {
+  pen(box) {
+    box.append(sheetHead('Kind of pen'), el('div', { className: 'group' }, Object.entries(penKinds).map(([kind, [name, such]]) => el('button', { type: 'button', className: 'item', ariaCurrent: String(kind === penKind), onclick: () => { choosePen(kind); back(); } },
+      el('span', { className: 'grow' }, el('span', { className: 'name', textContent: name }), such && el('span', { className: 'small soft', textContent: such })), kind === penKind && icon('check')))));
+  },
+
+  automatic(box) {
+    box.append(sheetHead('Send automatically'), el('p', { textContent: `The app sends a highlight ${PAUSE} seconds after your last scan, if it is certain of the place in the book.` }), el('p', { textContent: 'The others wait until you press Send.' }), button('OK', back, 'main'));
+  },
+
   check(box, { hit }) {
     const h = hitOf(hit); let k = h.at ?? 0;
     box.append(sheetHead('Choose the place'), el('div', { className: 'stack', role: 'radiogroup', ariaLabel: 'Places in the book' }, h.places.map((p, n) => el('label', { className: 'choice' },
@@ -786,7 +813,7 @@ const sheets = {
       } catch (e) { put(e.message, 'error', again('Checking…')); }
     };
     box.append(sheetHead(`Send ${many(n, 'highlight')}`), rows, left ? el('p', { className: 'soft', textContent: `${many(left, 'highlight')} still ${left === 1 ? 'needs' : 'need'} checking and ${left === 1 ? 'stays' : 'stay'} here.` }) : '', go_);
-    (apps.every(a => a in ready) ? Promise.resolve() : checkApps().catch(() => {})).then(() => apps.forEach(draw));
+    (apps.every(a => a in ready) ? Promise.resolve() : checkApps().catch(() => {})).then(() => apps.filter(a => !absent(a) || w.to[a]?.on).forEach(draw));
   },
 
   target(box, { app }) {
