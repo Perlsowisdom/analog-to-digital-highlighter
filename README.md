@@ -52,14 +52,14 @@ Only the Scanmarker Air's scans have been tested with recordings of a real pen. 
 
 ## Privacy
 
-Scans are read on your device. Only the highlights that are sent, by you or automatically, and requests for your own books, go to Zotero, Readwise and BookFusion. When it opens, the app also asks GitHub for the number of the newest version. Sign-ins are kept in Windows Credential Manager, or encrypted with Android's key store. The app's page is served to the device itself only, and only to the app's own window.
+Scans are read on your device. Only the highlights that are sent, by you or automatically, and requests for your own books, go to Zotero, Readwise and BookFusion. When it opens, the app also asks GitHub for the number of the newest version. Sign-ins are kept in Windows Credential Manager, or encrypted with Android's key store. On Android, the app's page is served to the device itself only, and only to the app's own window. On Windows, the app draws its window itself, without Microsoft Edge or another browser.
 
 ## The code
 
 | Folder | What it is |
 | --- | --- |
-| `core` | What Windows and Android share, in Rust: `jbig.rs` unpacks the pen's pictures, `reader.rs` turns them into words, `matcher.rs` finds the words in the book, `zotero.rs`, `readwise.rs` and `bookfusion.rs` talk to those services, `calibre.rs` runs `calibre.py` inside calibre, `app.rs` joins it all, and `page.html` is what you see. |
-| `desktop` | The Windows app and its installer. |
+| `core` | What Windows and Android share, in Rust: `jbig.rs` unpacks the pen's pictures, `reader.rs` turns them into words, `matcher.rs` finds the words in the book, `zotero.rs`, `readwise.rs` and `bookfusion.rs` talk to those services, `calibre.rs` runs `calibre.py` inside calibre, `app.rs` joins it all, and `page.html` is what you see on Android. |
+| `desktop` | The Windows app and its installer. `window.rs` draws the same screens as `page.html`, with [egui](https://github.com/emilk/egui). A change to one belongs in the other. |
 | `android` | The Android app: its Java part, and `native`, which joins it to the shared part. |
 | `core/tests`, `tests` | Tests. They use stand-ins for the online services. |
 | `tools` | Python scripts that fetch the ready-made parts for a build. |
@@ -72,6 +72,6 @@ Build the Android app with `rustup target add aarch64-linux-android`, then `grad
 
 To release a version, change the version in `Cargo.toml` and run the [Build and test](https://github.com/Perlsowisdom/analog-to-digital-highlighter/actions/workflows/build.yml) workflow with Publish ticked, or push a tag with the same number, such as `v1.2.3`. GitHub then builds, tests, signs and publishes it.
 
-Run the tests with `python tools/get_model.py`, `python tools/get_parts.py linux` (or `windows`), and `cargo test --release -p highlighter`. With calibre installed, `python tests/calibre.py PROGRAM` tests that part with a library of its own.
+Run the tests with `python tools/get_model.py`, `python tools/get_parts.py linux` (or `windows`), and `cargo test --release -p highlighter -p analog-to-digital-highlighter`. With calibre installed, `python tests/calibre.py PROGRAM` tests that part with a library of its own.
 
 This project isn't connected with Scanmarker, Zotero, Readwise, BookFusion or calibre. See the [privacy policy](PRIVACY.md), and [THIRD-PARTY.md](THIRD-PARTY.md) for the software it includes.

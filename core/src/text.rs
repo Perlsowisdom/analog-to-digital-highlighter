@@ -183,3 +183,9 @@ pub fn unescape_attribute(text: &str) -> String {
     }
     out + rest
 }
+
+/// Bare words in small letters with one space between them, to search and compare titles.
+pub fn plain(text: &str) -> String {
+    let lower: String = text.nfkd().flat_map(char::to_lowercase).filter(|c| !('\u{300}'..='\u{36f}').contains(c)).collect();
+    lower.split(|c| !is_letter(c)).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
+}

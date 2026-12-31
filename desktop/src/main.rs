@@ -1,5 +1,7 @@
 //! Analog to Digital Highlighter on a computer: the app in a window of its own.
 //!
+//! egui draws the window. No browser takes part, not even a hidden one.
+//!
 //! Options: --no-window, and --play FILE..., which takes in recorded scans as if the pen sent them.
 
 #![windows_subsystem = "windows"]
@@ -8,18 +10,23 @@
 mod bluetooth;
 #[cfg(windows)]
 mod secrets;
+mod look;
+#[cfg(test)]
+mod tests;
 #[cfg(not(windows))]
 mod trial;
+mod window;
+mod works;
 
+use eframe::egui;
 use highlighter::app::App;
 use highlighter::server::Server;
 use highlighter::{log::note, model::Model, reader, Addresses};
 use serde_json::{json, Value};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 const PORT: u16 = 8766;
 
@@ -33,6 +40,17 @@ fn folder() -> PathBuf {
 }
 
 struct Computer;
+
+static WINDOW: OnceLock<egui::Context> = OnceLock::new();
+
+/// Brings the window to the front, if there is one.
+fn show_window() -> bool {
+    let Some(window) = WINDOW.get() else { return false };
+    window.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+    window.send_viewport_cmd(egui::ViewportCommand::Focus);
+    window.request_repaint();
+    true
+}
 
 #[cfg(windows)]
 impl highlighter::app::Device for Computer {
@@ -57,6 +75,10 @@ impl highlighter::app::Device for Computer {
             Some(value) => secrets::keep(name, value),
             None => secrets::forget(name),
         }
+    }
+
+    fn show(&self) -> bool {
+        show_window()
     }
 }
 
@@ -96,61 +118,73 @@ fn get_ready() {
     reader::start(model.and_then(|model| Model::new(&library, &model, 0)));
 }
 
-/// Microsoft Edge, which comes with Windows, or Chrome.
-fn browser() -> Option<PathBuf> {
-    for program in ["Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe"] {
-        for root in ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"] {
-            if let Some(path) = std::env::var_os(root).map(|r| Path::new(&r).join(program)).filter(|p| p.exists()) {
-                return Some(path);
-            }
+/// Up to version 0.4 the window was one of Microsoft Edge, or Chrome. The profile it had for that is still there, maybe
+/// with what Edge copied into it from the person's account.
+fn clear_out() {
+    let old = folder().join("window");
+    if old.exists() {
+        if let Err(e) = std::fs::remove_dir_all(&old) {
+            note(&format!("The browser's old folder is still there: {e}")); // in use, so the next time
         }
     }
-    let path = std::env::var_os("PATH")?;
-    let folders: Vec<PathBuf> = std::env::split_paths(&path).collect();
-    let names = ["microsoft-edge", "google-chrome", "chromium"];
-    names.iter().find_map(|name| folders.iter().map(|f| f.join(name)).find(|p| p.is_file()))
 }
 
-/// The app's window, as a process that ends when it closes, or None if a normal browser tab was opened.
-fn open_window(address: &str) -> Option<Child> {
-    if let Some(program) = browser() {
-        let window = Command::new(program)
-            .arg(format!("--app={address}"))
-            .arg(format!("--user-data-dir={}", folder().join("window").display()))
-            .args(["--window-size=960,1000", "--no-first-run", "--no-default-browser-check"])
-            .args(["--disable-background-mode", "--disable-extensions"])
-            .args(std::env::var("ADH_BROWSER_ARGS").unwrap_or_default().split_whitespace())
-            .spawn();
-        match window {
-            Ok(window) => return Some(window),
-            Err(e) => note(&format!("The window didn't open: {e}")),
-        }
+/// Shows the window until it is closed.
+fn open_window(app: Arc<App>) -> eframe::Result {
+    let mut view = egui::ViewportBuilder::default()
+        .with_title(highlighter::NAME)
+        .with_app_id("AnalogToDigitalHighlighter")
+        .with_inner_size([960.0, 860.0])
+        .with_min_inner_size([360.0, 480.0]);
+    match eframe::icon_data::from_png_bytes(include_bytes!("../../core/icon.png")) {
+        Ok(icon) => view = view.with_icon(icon),
+        Err(e) => note(&format!("No icon: {e}")),
     }
-    let opened = if cfg!(windows) {
-        Command::new("rundll32").args(["url.dll,FileProtocolHandler", address]).spawn()
-    } else {
-        Command::new("xdg-open").arg(address).spawn()
-    };
-    if let Err(e) = opened {
-        note(&format!("No browser opened: {e}"));
-    }
-    None
+    let options = eframe::NativeOptions { viewport: view, centered: true, ..Default::default() };
+    eframe::run_native(
+        highlighter::NAME,
+        options,
+        Box::new(|made| {
+            let _ = WINDOW.set(made.egui_ctx.clone());
+            Ok(Box::new(window::Main::new(app, made.egui_ctx.clone())))
+        }),
+    )
 }
 
-/// The address of the app if it is running.
-fn already_open(running: &Path) -> Option<String> {
-    let kept: Value = serde_json::from_slice(&std::fs::read(running).ok()?).ok()?;
-    let address = kept["url"].as_str()?;
-    let answer = highlighter::request("GET", address, &[], None, 2).ok()?;
-    String::from_utf8_lossy(&answer.body).contains(highlighter::NAME).then(|| address.to_owned())
+/// Says what went wrong when there is no window to say it in.
+fn complain(text: &str) {
+    note(text);
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR};
+        let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
+        let (text, title) = (wide(text), wide(highlighter::NAME));
+        // SAFETY: both texts end with a zero and live until the box is closed.
+        unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), MB_ICONERROR) };
+    }
+}
+
+/// Has the app that is already running show its window.
+fn already_open(running: &Path) -> bool {
+    let read = || -> Option<Value> { serde_json::from_slice(&std::fs::read(running).ok()?).ok() };
+    let Some(address) = read().and_then(|kept| kept["url"].as_str().map(str::to_owned)) else { return false };
+    let Some((base, key)) = address.split_once("?key=") else { return false };
+    // Windows lets only the program in front, which is this one, hand that on.
+    #[cfg(windows)]
+    // SAFETY: takes a number and has no other conditions.
+    unsafe {
+        windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(u32::MAX);
+    }
+    let answer = highlighter::request("POST", &format!("{base}api/show"), &[("X-Token", key)], Some(&json!({})), 2);
+    answer.is_ok_and(|a| a.status == 200)
 }
 
 fn main() {
     let options: Vec<String> = std::env::args().skip(1).collect();
     move_in();
     let running = folder().join("running.json");
-    if let Some(address) = already_open(&running) {
-        open_window(&address);
+    let windowless = options.iter().any(|o| o == "--no-window");
+    if !windowless && already_open(&running) {
         return;
     }
     keep_log();
@@ -159,8 +193,9 @@ fn main() {
     // Another program may have that port.
     let server = match Server::start(app.clone(), PORT).or_else(|_| Server::start(app.clone(), 0)) {
         Ok(server) => server,
-        Err(e) => return note(&format!("The app couldn't start: {e}")),
+        Err(e) => return complain(&format!("The app couldn't start: {e}")),
     };
+    std::thread::spawn(clear_out);
     std::thread::spawn(get_ready);
     if let Err(e) = std::fs::write(&running, json!({"url": server.address()}).to_string()) {
         note(&format!("The app's address wasn't written down: {e}"));
@@ -173,19 +208,13 @@ fn main() {
             }
         }
     }
-    let mut window = if options.iter().any(|o| o == "--no-window") { None } else { open_window(&server.address()) };
-    let begun = Instant::now();
-    loop {
-        std::thread::sleep(Duration::from_secs(1));
-        if begun.elapsed() < Duration::from_secs(30) {
-            continue; // time to open
+    if windowless {
+        // Whoever uses it this way asks for news at least every 20 seconds.
+        while highlighter::lock(&app.asked).elapsed() < Duration::from_secs(90) {
+            std::thread::sleep(Duration::from_secs(1));
         }
-        // The page asks for news at least every 20 seconds while it is open.
-        let quiet = highlighter::lock(&app.asked).elapsed();
-        let closed = window.as_mut().is_some_and(|w| !matches!(w.try_wait(), Ok(None)));
-        if quiet > Duration::from_secs(if closed { 25 } else { 90 }) {
-            break;
-        }
+    } else if let Err(e) = open_window(app.clone()) {
+        complain(&format!("The window didn't open: {e}"));
     }
     app.pen.stop();
     std::thread::sleep(Duration::from_millis(500)); // let the pen go

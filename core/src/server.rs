@@ -149,7 +149,7 @@ fn serve(app: &App, key: &str, stream: TcpStream) -> std::io::Result<()> {
         return Ok(());
     }
     let action = asked.path.strip_prefix("/api/").unwrap_or("");
-    let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    let (status, answer) = answer(action, || {
         if action == "open_file" {
             return Some(app.open_file(body));
         }
@@ -158,10 +158,17 @@ fn serve(app: &App, key: &str, stream: TcpStream) -> std::io::Result<()> {
             Ok(q) => app.answer(action, &q),
             Err(e) => Some(Err(Problem::Wrong(format!("The page sent no JSON: {e}")))),
         }
-    }));
+    });
+    reply(status, JSON, answer.to_string().as_bytes())
+}
+
+/// Does what was asked for, crashes included. The status is one of HTTP's, and what isn't 200 comes with an error in
+/// words for the person.
+pub fn answer(action: &str, act: impl FnOnce() -> Option<Result<Value, Problem>>) -> (u16, Value) {
+    let error = |text: &str| json!({ "error": text });
     let wrong = "Something went wrong. Try again.";
-    let (status, answer) = match done {
-        Ok(Some(Ok(answer))) => (200, answer.to_string()),
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(act)) {
+        Ok(Some(Ok(answer))) => (200, answer),
         Ok(Some(Err(Problem::Tell(why)))) => (400, error(&why)),
         Ok(Some(Err(Problem::Wrong(why)))) => {
             crate::log::note(&format!("Crash: {action}: {why}"));
@@ -169,6 +176,5 @@ fn serve(app: &App, key: &str, stream: TcpStream) -> std::io::Result<()> {
         }
         Ok(None) => (404, error("Not found")),
         Err(_) => (500, error(wrong)),
-    };
-    reply(status, JSON, answer.as_bytes())
+    }
 }

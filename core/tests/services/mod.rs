@@ -147,6 +147,7 @@ impl Services {
             "/api/v2/highlights/" => ok(json!([{"id": 4, "modified_highlights": [8, 9]}])),
             "/api/v2/highlights/8/" => ok(json!({"id": 8, "text": "other words"})),
             "/api/v2/highlights/9/" => ok(json!({"id": 9, "text": super::PASSAGE})),
+            _ if path.starts_with("/api/v3/list/") => ok(json!({"results": [], "nextPageCursor": null})),
             // BookFusion
             "/api/user/auth/device" => ok(json!({"device_code": "d", "user_code": "ABCD", "interval": 1})),
             "/api/user/auth/token" => ok(json!({"access_token": KEY})),
