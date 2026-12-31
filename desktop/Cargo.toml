@@ -5,14 +5,26 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+encoding_rs = "0.8"
 highlighter = { path = "../core" }
+kurbo = "0.13"
 serde_json = "1"
 
 [target.'cfg(windows)'.dependencies]
 btleplug = "0.13"
+# DirectX 12, which Windows can also do without a graphics card. The letters are the computer's own.
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "system_fonts", "wgpu_no_default_features"] }
+rfd = "0.18"
 futures = { version = "0.3", default-features = false, features = ["std"] }
 tokio = { version = "1", features = ["rt", "time"] }
-windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_UI_WindowsAndMessaging"] }
+wgpu = { version = "30", default-features = false, features = ["dx12", "std", "wgsl"] }
+
+[target.'cfg(not(windows))'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "system_fonts", "x11"] }
 
 [build-dependencies]
 winresource = "0.1"
+
+[dev-dependencies]
+egui_kittest = { version = "0.38", default-features = false, features = ["eframe"] }

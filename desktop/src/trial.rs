@@ -45,4 +45,8 @@ impl Device for super::Computer {
             None => kept.remove(name),
         };
     }
+
+    fn show(&self) -> bool {
+        super::show_window()
+    }
 }

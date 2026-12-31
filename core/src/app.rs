@@ -31,6 +31,10 @@ pub trait Device: Send + Sync {
     fn secret(&self, name: &str) -> Option<String>;
     /// None forgets it.
     fn keep(&self, name: &str, value: Option<&str>);
+    /// Brings the app's window to the front, if it has one of its own.
+    fn show(&self) -> bool {
+        false
+    }
 }
 
 #[derive(Debug)]
@@ -70,7 +74,7 @@ fn digest(data: &[u8]) -> String {
 }
 
 /// Writes a file so that it is either the old or the new one, whatever happens meanwhile.
-fn replace(path: &Path, text: &str) -> std::io::Result<()> {
+pub fn replace(path: &Path, text: &str) -> std::io::Result<()> {
     let fresh = path.with_extension("new");
     std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))?;
     std::fs::write(&fresh, text)?;
@@ -227,6 +231,12 @@ impl App {
                 let ending = if self.device.kind() == "phone" { ".apk" } else { "-Setup.exe" };
                 let news = if self.device.store() { None } else { latest(&self.github, ending) };
                 Ok(news.unwrap_or_else(|| json!({})))
+            }
+            "show" => {
+                if !self.device.show() {
+                    return None;
+                }
+                Ok(json!({}))
             }
             "books" => self.books(q),
             "open_from" => self.open_from(q),
