@@ -20,17 +20,19 @@ Download the newest version from the [releases page](https://github.com/Perlsowi
 
 You can add a note to a highlight before or after it is sent. A note added later goes to the same apps.
 
-To have highlights sent by themselves, choose **Automatic** under **Settings**, **Sending**. A highlight is then sent 15 seconds after your last scan if the app is certain of its place: nearly all letters are right, the beginning and end are, and no other place in the book is like it. The others still wait for **Send**.
+To have highlights sent by themselves, turn on **Send automatically** under **Settings**. A highlight is then sent 15 seconds after your last scan if the app is certain of its place: nearly all letters are right, the beginning and end are, and no other place in the book is like it. The others still wait for **Send**.
 
 A highlight uses the ebook's own words, so misread letters don't end up in your notes. Sending twice doesn't add it twice.
 
 ### Pens
 
-| Choose | For | How it works |
+Choose yours under **Settings**, **Kind of pen**.
+
+| Kind of pen | For | How it works |
 | --- | --- | --- |
 | **Scanmarker Air** | The newer kind of Scanmarker Air | The app connects to the pen over Bluetooth. |
-| **A pen that types** | Pens that type what they scan at the cursor, such as the C-Pen ReaderPen, LingoPen and DictionaryPen in their keyboard mode, or a C-Pen Connect through C-Pen's own app | Keep the app in front and scan. A line ends with Enter, or when nothing comes for a second. |
-| **A pen that saves text files** | Pens that save scans as `.txt`, such as the C-Pen ReaderPen (Scan to File), Scanmarker Pro and Pal, and IRISPen Reader 8 | Connect the pen with its cable and open its text file in the app. Opening the same file again adds only what is new, as long as the app stays open. |
+| **Pen that types** | Pens that type what they scan at the cursor, such as the C-Pen ReaderPen, LingoPen and DictionaryPen in their keyboard mode, or a C-Pen Connect through C-Pen's own app | Keep the app in front and scan. A line ends with Enter, or when nothing comes for a second. |
+| **Pen that saves files** | Pens that save scans as `.txt`, such as the C-Pen ReaderPen (Scan to File), Scanmarker Pro and Pal, and IRISPen Reader 8 | Connect the pen with its cable and open its text file in the app. Opening the same file again adds only what is new, as long as the app stays open. |
 
 Only the Scanmarker Air's scans have been tested with recordings of a real pen. The other two ways follow what the makers' manuals say. Pens that write in ink, and pens whose text stays in their own app, don't work.
 

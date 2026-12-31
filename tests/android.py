@@ -92,6 +92,12 @@ async def main():
             assert found == PASSAGE, found
         # A pen that types is a keyboard to Android. Its text gets in without a tap on the page.
         await run("await choosePen('types'); work.lines = []; work.hits = []; showBook()")
+        # It may also be an on-screen keyboard, which needs a focused text box. Android's own keyboard stays away.
+        await until("document.activeElement.id === 'line'")
+        await asyncio.sleep(2)
+        keyboard = adb("shell", "dumpsys", "input_method")
+        print("keyboard:", re.findall(r"mInputShown=\w+|mServedInputConnection=.*|mStartedInputConnection=.*", keyboard))
+        assert "mInputShown=true" not in keyboard, "the keyboard covers the page"
         adb("shell", "input", "text", "So%sshe%swas%sconsidering%sin%sher%sown%smind")
         await until("document.querySelector('.hit mark')?.textContent.includes('considering')")
         print("typed:", await run("return document.querySelector('.hit mark').textContent"))
